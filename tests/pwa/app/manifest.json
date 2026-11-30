@@ -1,6 +1,6 @@
 {
-  "name": "Furifox PWA test",
-  "short_name": "FFX test",
+  "name": "Sorrel PWA test",
+  "short_name": "PWA test",
   "start_url": "index.html",
   "scope": "./",
   "display": "standalone",

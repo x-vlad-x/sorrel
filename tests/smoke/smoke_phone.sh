@@ -1,29 +1,37 @@
 #!/bin/bash
-# smoke_phone.sh — run on the WORKSTATION. Functional smoke test of a Furifox build on the phone,
+# smoke_phone.sh — run on the WORKSTATION. Functional smoke test of a Sorrel build on the phone,
 # in a fresh throw-away test profile (never a real profile).
 #
 # Usage: smoke_phone.sh [APP] [OUTDIR]
-#   APP  path of the furifox binary ON THE PHONE (default ~/furifox-test/furifox/furifox;
-#        for an unpacked .deb: ~/furifox-test/deb-root/usr/lib/furifox/furifox)
+#   APP  path of the sorrel binary ON THE PHONE (default ~/sorrel-test/sorrel/sorrel;
+#        for an unpacked .deb: ~/sorrel-test/deb-root/usr/lib/sorrel/sorrel)
 # Checks (PASS/FAIL per line, exit status = number of failures):
-#   identity (name/version/vendor), security (Fission, sandbox levels, RDD), Furifox default
-#   prefs applied (00-furifox.js), timer precision intact, hardware video decode used.
+#   identity (name/version/vendor), security (Fission, sandbox levels, RDD), Sorrel default
+#   prefs applied (config/prefs/sorrel.js), timer precision intact, hardware video decode used.
 set -u
-APP="${1:-~/furifox-test/furifox/furifox}"
-OUT="${2:-$HOME/furifox-work/bench-raw/smoke-$(date +%Y%m%d-%H%M%S)}"
+# Workstation work dir, resolved as in build/scripts/env.sh: an existing ~/furifox-work (the
+# directory's name before the rename) is still used until it has been moved.
+WORK="${SORREL_WORK:-${FURIFOX_WORK:-}}"
+if [ -z "$WORK" ]; then
+  WORK="$HOME/sorrel-work"
+  if [ ! -d "$WORK" ] && [ -d "$HOME/furifox-work" ]; then WORK="$HOME/furifox-work"; fi
+fi
+APP="${1:-~/sorrel-test/sorrel/sorrel}"
+OUT="${2:-$WORK/bench-raw/smoke-$(date +%Y%m%d-%H%M%S)}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 BASE="$HERE/../../bench/suites/baseline"
-PY="$HOME/furifox-work/venv-bench/bin/python"
+PY="$WORK/venv-bench/bin/python"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=15 furios"
 CLIP="${SMOKE_CLIP:-http://127.0.0.1:8077/clips/h264_1080p30_60s.mp4}"
 mkdir -p "$OUT"
-scp -q -o BatchMode=yes "$BASE/launch_test_profile.sh" "$BASE/idle_cpu.sh" furios:~/furifox-test/
+scp -q -o BatchMode=yes "$BASE/launch_test_profile.sh" "$BASE/idle_cpu.sh" furios:~/sorrel-test/
 
-$SSH "for p in \$(pgrep -x 'firefox|furifox'); do grep -qa /tmp/furifox-test/profile /proc/\$p/cmdline && kill -KILL \$p; done; sleep 1; rm -rf /tmp/furifox-test/profile /tmp/furifox-test/moz.log*;
-      mkdir -p /tmp/furifox-test/profile;
-      echo 'user_pref(\"media.autoplay.default\", 0);' > /tmp/furifox-test/profile/user.js;
-      MOZ_LOG_MODULES='sync,MtkV4l2:4' setsid nohup ~/furifox-test/launch_test_profile.sh $APP \
-        /tmp/furifox-test/profile /tmp/furifox-test 2828 about:blank > /tmp/furifox-test/launch.out 2>&1 < /dev/null &
+# The test profile may also run a build from before the rename, whose process is still called furifox.
+$SSH "for p in \$(pgrep -x 'firefox|sorrel|furifox'); do grep -qa /tmp/sorrel-test/profile /proc/\$p/cmdline && kill -KILL \$p; done; sleep 1; rm -rf /tmp/sorrel-test/profile /tmp/sorrel-test/moz.log*;
+      mkdir -p /tmp/sorrel-test/profile;
+      echo 'user_pref(\"media.autoplay.default\", 0);' > /tmp/sorrel-test/profile/user.js;
+      MOZ_LOG_MODULES='sync,MtkV4l2:4' setsid nohup ~/sorrel-test/launch_test_profile.sh $APP \
+        /tmp/sorrel-test/profile /tmp/sorrel-test 2828 about:blank > /tmp/sorrel-test/launch.out 2>&1 < /dev/null &
       for i in \$(seq 45); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 3"
 ssh -o BatchMode=yes -o ExitOnForwardFailure=yes -N -L 12828:127.0.0.1:2828 furios > /dev/null 2>&1 &
 TUN=$!
@@ -37,8 +45,8 @@ if [ "${SMOKE_MOBILE:-0}" = 1 ]; then
   M chromejs "$HERE/mobile_ui_check.js" > "$OUT/mobile.json" 2> "$OUT/mobile.err"
   M screenshot > /dev/null 2>&1
 fi
-$SSH "cat /tmp/furifox-test/moz.log* 2>/dev/null" > "$OUT/moz.log"
-$SSH "for p in \$(pgrep -x 'firefox|furifox'); do grep -qa /tmp/furifox-test/profile /proc/\$p/cmdline && kill -KILL \$p; done" || true
+$SSH "cat /tmp/sorrel-test/moz.log* 2>/dev/null" > "$OUT/moz.log"
+$SSH "for p in \$(pgrep -x 'firefox|sorrel|furifox'); do grep -qa /tmp/sorrel-test/profile /proc/\$p/cmdline && kill -KILL \$p; done" || true
 
 "$PY" -I - "$OUT" "${SMOKE_MOBILE:-0}" <<'EOF'
 import json, os, re, sys
@@ -54,7 +62,7 @@ try:
 except Exception as e:
     check("about:support snapshot", False, str(e)); sys.exit(1)
 app = s.get("application", {})
-check("name is Furifox", app.get("name") == "Furifox", app.get("name"))
+check("name is Sorrel", app.get("name") == "Sorrel", app.get("name"))
 check("version 161", str(app.get("version", "")).startswith("161."), app.get("version"))
 check("vendor not shown as product", "Firefox" not in str(app.get("name")))
 check("Fission on", app.get("fissionAutoStart") is True, app.get("fissionAutoStart"))
@@ -69,9 +77,9 @@ for line in open(os.path.join(out, "smoke-effective-prefs.txt"), errors="replace
         prefs[m.group(1)] = m.group(2).strip()
 def pref(name):
     return prefs.get(name, "?")
-check("furifox prefs applied (dom.maxHardwareConcurrency=8)", pref("dom.maxHardwareConcurrency") == "8",
+check("sorrel prefs applied (dom.maxHardwareConcurrency=8)", pref("dom.maxHardwareConcurrency") == "8",
       pref("dom.maxHardwareConcurrency"))
-check("furifox prefs applied (browser.uidensity=2)", pref("browser.uidensity") == "2", pref("browser.uidensity"))
+check("sorrel prefs applied (browser.uidensity=2)", pref("browser.uidensity") == "2", pref("browser.uidensity"))
 check("immediate texture uploads (gfx.webrender.pbo-uploads=false, D18)",
       pref("gfx.webrender.pbo-uploads") == "false", pref("gfx.webrender.pbo-uploads"))
 check("screen shield occlusion (widget.gtk.screen-shield-occlusion.enabled, D21)",
@@ -98,7 +106,7 @@ if mobile:
     except Exception as e:
         mo = {}
         check("mobile UI probe", False, str(e))
-    check("autoconfig loader configured", mo.get("autoconfig") == "furifox-mobile-autoconfig.js", mo.get("autoconfig"))
+    check("autoconfig loader configured", mo.get("autoconfig") == "mobile-ui-autoconfig.js", mo.get("autoconfig"))
     check("mobile shell loaded (stamp, content sheet)", bool(mo.get("shellStamp")) and mo.get("shellContentSheet") is True,
           [mo.get("shellStamp"), mo.get("shellContentSheet")])
     check("mobile shell defaults applied", mo.get("shellDefault_pullToRefresh") is True, mo.get("shellDefault_pullToRefresh"))

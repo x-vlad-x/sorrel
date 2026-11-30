@@ -1,4 +1,4 @@
-// l10n_check.js — chrome JS for tools/ui/ui.sh jsf (D27): which locale the running Furifox uses,
+// l10n_check.js — chrome JS for tools/ui/ui.sh jsf (D27): which locale the running Sorrel uses,
 // what it packages and what the brand strings resolve to. Returns a JSON object.
 const L = new Localization(
   ["branding/brand.ftl", "browser/aboutDialog.ftl", "browser/preferences/preferences.ftl"],

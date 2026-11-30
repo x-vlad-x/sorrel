@@ -6,8 +6,15 @@
 # "Reject all" (consent_reject.js).
 # Usage: site_video.sh URL [SECS] [OUTDIR] [BINARY[?pref=v,...]]
 set -u
+# Workstation work dir, resolved as in build/scripts/env.sh: an existing ~/furifox-work (the
+# directory's name before the rename) is still used until it has been moved.
+WORK="${SORREL_WORK:-${FURIFOX_WORK:-}}"
+if [ -z "$WORK" ]; then
+  WORK="$HOME/sorrel-work"
+  if [ ! -d "$WORK" ] && [ -d "$HOME/furifox-work" ]; then WORK="$HOME/furifox-work"; fi
+fi
 URL="${1:?url}"; SECS="${2:-20}"
-OUT="${3:-$HOME/furifox-work/bench-raw/site-$(date +%Y%m%d-%H%M%S)}"; SPEC="${4:-/usr/lib/furifox/furifox}"
+OUT="${3:-$WORK/bench-raw/site-$(date +%Y%m%d-%H%M%S)}"; SPEC="${4:-/usr/lib/sorrel/sorrel}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../tools/diag/lib_launch.sh"
 launch_page "$URL" "$SPEC" "$OUT" || exit 1
@@ -19,8 +26,8 @@ sleep "$SECS"
 marionette contentjs "$HERE/site_video_state.js" > "$OUT/state2.json" 2> "$OUT/state2.err"
 marionette screenshot > "$OUT/screenshot.txt" 2>&1
 # Hardware decoding in use = the test browser's RDD process holds the MediaTek decoder node open.
-scp -q -o BatchMode=yes "$HERE/rdd_hwdec.sh" furios:~/furifox-test/
-$SSH "bash ~/furifox-test/rdd_hwdec.sh" > "$OUT/hw.txt" 2>&1
+scp -q -o BatchMode=yes "$HERE/rdd_hwdec.sh" furios:~/sorrel-test/
+$SSH "bash ~/sorrel-test/rdd_hwdec.sh" > "$OUT/hw.txt" 2>&1
 stop_browser
 cat "$OUT/state1.json"; echo; cat "$OUT/state2.json"; echo
 python3 -I - "$OUT" "$SECS" <<'PY'

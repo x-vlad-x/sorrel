@@ -1,9 +1,9 @@
 #!/bin/bash
 # startup_ab.sh — start-up cost of the multi-locale omni.ja (D27). WORKSTATION; test browsers only
-# (throw-away profile /tmp/furifox-test/profile, tools/diag/lib_launch.sh conventions).
+# (throw-away profile /tmp/sorrel-test/profile, tools/diag/lib_launch.sh conventions).
 #
 #   tests/l10n/startup_ab.sh N APPDIR_A APPDIR_B      app dirs relative to the phone user's home
-#   e.g. tests/l10n/startup_ab.sh 3 furifox-test/deb-l10n-enus/usr/lib/furifox furifox-test/deb-l10n/usr/lib/furifox
+#   e.g. tests/l10n/startup_ab.sh 3 sorrel-test/deb-l10n-enus/usr/lib/sorrel sorrel-test/deb-l10n/usr/lib/sorrel
 #
 # For each variant and round (alternating): a first start creates the profile (not measured), the
 # browser is stopped, then started again on the same profile = warm start that is measured with
@@ -15,14 +15,14 @@ ROOT=$(cd "$HERE/../.." && pwd)
 . "$ROOT/tools/diag/lib_launch.sh"
 N="${1:?N}"; shift
 start_on_profile() {   # $1 = app dir; keeps the profile
-  $SSH "setsid nohup ~/furifox-test/launch_test_profile.sh \$HOME/$1/furifox /tmp/furifox-test/profile /tmp/furifox-test 2828 about:blank \
-      > /tmp/furifox-test/launch.out 2>&1 < /dev/null &
-    for i in \$(seq 60); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 4; tail -1 /tmp/furifox-test/launch.out"
+  $SSH "setsid nohup ~/sorrel-test/launch_test_profile.sh \$HOME/$1/sorrel /tmp/sorrel-test/profile /tmp/sorrel-test 2828 about:blank \
+      > /tmp/sorrel-test/launch.out 2>&1 < /dev/null &
+    for i in \$(seq 60); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 4; tail -1 /tmp/sorrel-test/launch.out"
 }
 for r in $(seq "$N"); do
   for app in "$@"; do
     stop_browser
-    $SSH "rm -rf /tmp/furifox-test/profile; mkdir -p /tmp/furifox-test/profile"
+    $SSH "rm -rf /tmp/sorrel-test/profile; mkdir -p /tmp/sorrel-test/profile"
     start_on_profile "$app" > /dev/null
     sleep 5; stop_browser; sleep 2
     t=$(start_on_profile "$app" | awk '{print $2}')
