@@ -2,35 +2,35 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Furifox mobile shell — entry point. Imported by the autoconfig loader
-// (config/autoconfig/furifox-mobile-autoconfig.js) before the first browser window exists.
+// Sorrel mobile shell — entry point. Imported by the autoconfig loader
+// (config/autoconfig/mobile-ui-autoconfig.js) before the first browser window exists.
 //
 // The shell is a chrome package next to the application (no Firefox source patch): it sets the
 // defaults a phone needs, and gives every browser window that is phone-sized (root attribute
-// ffx-mobile, see Shell.sys.mjs) a bottom toolbar, a tabs tray, a menu sheet, gestures and
+// mui-mobile, see Shell.sys.mjs) a bottom toolbar, a tabs tray, a menu sheet, gestures and
 // touch-sized popups. Wide windows (docked to a monitor) keep the desktop UI.
 
-import { MobilePrefs } from "chrome://furifox-mobile/content/modules/Prefs.sys.mjs";
-import { UserAgent } from "chrome://furifox-mobile/content/modules/UserAgent.sys.mjs";
-import { fixViewport } from "chrome://furifox-mobile/content/modules/Viewport.sys.mjs";
+import { MobilePrefs } from "chrome://mobile-ui/content/modules/Prefs.sys.mjs";
+import { UserAgent } from "chrome://mobile-ui/content/modules/UserAgent.sys.mjs";
+import { fixViewport } from "chrome://mobile-ui/content/modules/Viewport.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
-  Shell: "chrome://furifox-mobile/content/modules/Shell.sys.mjs",
-  SettingsPage: "chrome://furifox-mobile/content/modules/SettingsPage.sys.mjs",
-  DownloadToasts: "chrome://furifox-mobile/content/modules/Library.sys.mjs",
-  SystemAddons: "chrome://furifox-mobile/content/modules/Addons.sys.mjs",
+  Shell: "chrome://mobile-ui/content/modules/Shell.sys.mjs",
+  SettingsPage: "chrome://mobile-ui/content/modules/SettingsPage.sys.mjs",
+  DownloadToasts: "chrome://mobile-ui/content/modules/Library.sys.mjs",
+  SystemAddons: "chrome://mobile-ui/content/modules/Addons.sys.mjs",
 });
 
 const BROWSER_URL = "chrome://browser/content/browser.xhtml";
 const CHROME_SHEETS = [
-  "chrome://furifox-mobile/content/css/chrome.css",
-  "chrome://furifox-mobile/content/css/shell.css",
+  "chrome://mobile-ui/content/css/chrome.css",
+  "chrome://mobile-ui/content/css/shell.css",
 ];
 // about: pages (parent and content processes); every rule is inside @-moz-document.
-const CONTENT_SHEET = "chrome://furifox-mobile/content/css/content.css";
+const CONTENT_SHEET = "chrome://mobile-ui/content/css/content.css";
 
-export const FurifoxMobile = {
+export const MobileUI = {
   initialized: false,
   webApp: false,
   // keyed by the window's document: window objects come in two flavours (proxy / inner global)
@@ -68,10 +68,10 @@ export const FurifoxMobile = {
   registerActors() {
     // Pull-to-refresh: the content side watches touches at the top of the page.
     try {
-      ChromeUtils.registerWindowActor("FurifoxGestures", {
-        parent: { esModuleURI: "chrome://furifox-mobile/content/actors/FurifoxGesturesParent.sys.mjs" },
+      ChromeUtils.registerWindowActor("MobileUIGestures", {
+        parent: { esModuleURI: "chrome://mobile-ui/content/actors/MobileUIGesturesParent.sys.mjs" },
         child: {
-          esModuleURI: "chrome://furifox-mobile/content/actors/FurifoxGesturesChild.sys.mjs",
+          esModuleURI: "chrome://mobile-ui/content/actors/MobileUIGesturesChild.sys.mjs",
           events: {
             touchstart: { mozSystemGroup: true, passive: true },
             touchmove: { mozSystemGroup: true, passive: true },
@@ -83,20 +83,20 @@ export const FurifoxMobile = {
         messageManagerGroups: ["browsers"],
         allFrames: true,
         // The parent side only moves an indicator and reloads the tab the message came from
-        // (FurifoxGesturesParent validates phase and distance), so a compromised web process
+        // (MobileUIGesturesParent validates phase and distance), so a compromised web process
         // gains nothing from it.
         safeForUntrustedWebProcess: true,
       });
       // The browser's own pages at phone width (modules/Viewport.sys.mjs). Child only, no messages.
-      ChromeUtils.registerProcessActor("FurifoxViewport", {
+      ChromeUtils.registerProcessActor("MobileUIViewport", {
         child: {
-          esModuleURI: "chrome://furifox-mobile/content/actors/FurifoxViewportChild.sys.mjs",
+          esModuleURI: "chrome://mobile-ui/content/actors/MobileUIViewportChild.sys.mjs",
           observers: ["document-element-inserted"],
         },
         safeForUntrustedWebProcess: true,
       });
     } catch (e) {
-      console.error("Furifox mobile: actor registration failed", e);
+      console.error("Mobile UI: actor registration failed", e);
     }
   },
 
@@ -110,7 +110,7 @@ export const FurifoxMobile = {
         this.shellFor(subject)?.onBrowserReady();
         if (!this.webApp) {
           lazy.DownloadToasts.init(win => this.shellFor(win));
-          lazy.SystemAddons.migrate().catch(e => console.error("Furifox mobile: system extensions", e));
+          lazy.SystemAddons.migrate().catch(e => console.error("Mobile UI: system extensions", e));
         }
       } else if (topic === "content-document-global-created") {
         lazy.SettingsPage.maybeAttach(subject);
@@ -118,7 +118,7 @@ export const FurifoxMobile = {
         fixViewport(subject);
       }
     } catch (e) {
-      console.error("Furifox mobile:", e);
+      console.error("Mobile UI:", e);
     }
   },
 
@@ -138,7 +138,7 @@ export const FurifoxMobile = {
           this.shells.set(win.document, shell);
           shell.build();
         } catch (e) {
-          console.error("Furifox mobile: shell failed", e);
+          console.error("Mobile UI: shell failed", e);
         }
       },
       { once: true }

@@ -9,7 +9,7 @@
 // browser's own pages (about:preferences, about:addons, extension popups and option pages, ...)
 // were written for desktop Firefox, which never looks at that tag, so most do not carry it - and
 // would be shown as shrunken desktop pages. They get the tag here. Runs in every process (parent:
-// observer in boot.sys.mjs; content: actors/FurifoxViewportChild.sys.mjs) when the root element
+// observer in boot.sys.mjs; content: actors/MobileUIViewportChild.sys.mjs) when the root element
 // of a document is inserted, i.e. before the first layout.
 
 const HTML_NS = "http://www.w3.org/1999/xhtml";
@@ -22,7 +22,6 @@ function makeMeta(doc) {
   const meta = doc.createElementNS(HTML_NS, "meta");
   meta.setAttribute("name", "viewport");
   meta.setAttribute("content", CONTENT);
-  meta.setAttribute("data-furifox", "");
   return meta;
 }
 

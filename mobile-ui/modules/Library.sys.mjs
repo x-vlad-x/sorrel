@@ -7,8 +7,8 @@
 // tab; the "..." of a row offers the rest (new tab, private tab, copy link, delete).
 // Data comes from Places and the Downloads list; nothing is stored by the shell.
 
-import { el, icon, iconButton } from "chrome://furifox-mobile/content/modules/Dom.sys.mjs";
-import { S } from "chrome://furifox-mobile/content/modules/Strings.sys.mjs";
+import { el, icon, iconButton } from "chrome://mobile-ui/content/modules/Dom.sys.mjs";
+import { S } from "chrome://mobile-ui/content/modules/Strings.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -48,27 +48,27 @@ export class Library {
 
   build() {
     const { doc } = this;
-    this.title = el(doc, "span", { class: "ffx-tray-title" });
+    this.title = el(doc, "span", { class: "mui-tray-title" });
     this.backButton = iconButton(doc, "back", S("back"), () => this.goUp());
     this.segments = el(
       doc,
       "div",
-      { class: "ffx-seg", role: "tablist" },
+      { class: "mui-seg", role: "tablist" },
       VIEWS.map(view =>
-        el(doc, "button", { class: "ffx-seg-btn", role: "tab", "data-view": view, text: S(view), onclick: () => this.show(view) })
+        el(doc, "button", { class: "mui-seg-btn", role: "tab", "data-view": view, text: S(view), onclick: () => this.show(view) })
       )
     );
-    this.search = el(doc, "input", { class: "ffx-search", type: "search", enterkeyhint: "search" });
+    this.search = el(doc, "input", { class: "mui-search", type: "search", enterkeyhint: "search" });
     this.search.addEventListener("input", () => this.scheduleRefresh());
-    this.list = el(doc, "div", { class: "ffx-lib-list" });
-    this.actions = el(doc, "div", { class: "ffx-lib-actions", hidden: true });
-    this.actionsScrim = el(doc, "div", { class: "ffx-lib-scrim", hidden: true, onclick: () => this.hideActions() });
+    this.list = el(doc, "div", { class: "mui-lib-list" });
+    this.actions = el(doc, "div", { class: "mui-lib-actions", hidden: true });
+    this.actionsScrim = el(doc, "div", { class: "mui-lib-scrim", hidden: true, onclick: () => this.hideActions() });
     // one way out, as in the tabs tray: "down" closes at the top level, "back" leaves a folder
-    const header = el(doc, "div", { class: "ffx-tray-header" }, [this.backButton, this.title]);
-    this.root = el(doc, "div", { id: "ffx-library", class: "ffx-overlay", hidden: true, role: "dialog" }, [
+    const header = el(doc, "div", { class: "mui-tray-header" }, [this.backButton, this.title]);
+    this.root = el(doc, "div", { id: "mui-library", class: "mui-overlay", hidden: true, role: "dialog" }, [
       header,
       this.segments,
-      el(doc, "div", { class: "ffx-search-box" }, [icon(doc, "find"), this.search]),
+      el(doc, "div", { class: "mui-search-box" }, [icon(doc, "find"), this.search]),
       this.list,
       this.actionsScrim,
       this.actions,
@@ -125,7 +125,7 @@ export class Library {
         rows = await this.downloadRows(generation);
       }
     } catch (e) {
-      console.error("Furifox library:", e);
+      console.error("Mobile UI library:", e);
     }
     if (generation !== this.generation) {
       return; // a newer request finished the job
@@ -136,7 +136,7 @@ export class Library {
     this.backButton.title = folder ? S("back") : S("close");
     this.backButton.setAttribute("aria-label", this.backButton.title);
     if (!rows.length) {
-      rows = [el(this.doc, "div", { class: "ffx-lib-empty", text: S("empty") })];
+      rows = [el(this.doc, "div", { class: "mui-lib-empty", text: S("empty") })];
     }
     const scrollTop = this.list.scrollTop;
     this.list.replaceChildren(...rows);
@@ -167,12 +167,12 @@ export class Library {
     const { doc } = this;
     const lead = iconName
       ? icon(doc, iconName)
-      : el(doc, "img", { class: "ffx-row-icon", alt: "", src: image, loading: "lazy" });
-    const row = el(doc, "div", { class: "ffx-row", role: "button", tabindex: "0", onclick }, [
+      : el(doc, "img", { class: "mui-row-icon", alt: "", src: image, loading: "lazy" });
+    const row = el(doc, "div", { class: "mui-row", role: "button", tabindex: "0", onclick }, [
       lead,
-      el(doc, "div", { class: "ffx-row-text" }, [
-        el(doc, "span", { class: "ffx-row-title", text: title }),
-        subtitle ? el(doc, "span", { class: "ffx-row-sub", text: subtitle }) : null,
+      el(doc, "div", { class: "mui-row-text" }, [
+        el(doc, "span", { class: "mui-row-title", text: title }),
+        subtitle ? el(doc, "span", { class: "mui-row-sub", text: subtitle }) : null,
       ]),
       menu
         ? iconButton(doc, "more", S("menu"), event => {
@@ -216,7 +216,7 @@ export class Library {
   }
 
   heading(text) {
-    return el(this.doc, "div", { class: "ffx-lib-heading", text });
+    return el(this.doc, "div", { class: "mui-lib-heading", text });
   }
 
   // ---- bookmarks ----------------------------------------------------------------------------------------
@@ -384,7 +384,7 @@ export class Library {
       try {
         this.downloadsList.removeView(this.downloadsView); // synchronous in Firefox 161
       } catch (e) {
-        console.error("Furifox library: downloads view", e);
+        console.error("Mobile UI library: downloads view", e);
       }
       this.downloadsView = null;
       this.downloadsList = null;
@@ -423,18 +423,18 @@ export class Library {
     const { doc } = this;
     const rows = entries.filter(Boolean).map(([iconName, label, run]) =>
       el(doc, "button", {
-        class: "ffx-item",
+        class: "mui-item",
         onclick: async () => {
           this.hideActions();
           try {
             await run();
           } catch (e) {
-            console.error("Furifox library:", e);
+            console.error("Mobile UI library:", e);
           }
         },
-      }, [icon(doc, iconName), el(doc, "span", { class: "ffx-item-label", text: label })])
+      }, [icon(doc, iconName), el(doc, "span", { class: "mui-item-label", text: label })])
     );
-    this.actions.replaceChildren(el(doc, "div", { class: "ffx-lib-actions-title", text: title }), ...rows);
+    this.actions.replaceChildren(el(doc, "div", { class: "mui-lib-actions-title", text: title }), ...rows);
     this.actions.hidden = false;
     this.actionsScrim.hidden = false;
     this.win.requestAnimationFrame(() =>
@@ -505,7 +505,7 @@ export const DownloadToasts = {
         },
       });
     } catch (e) {
-      console.error("Furifox mobile: downloads", e);
+      console.error("Mobile UI: downloads", e);
     }
   },
 };

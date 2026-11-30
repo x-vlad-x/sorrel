@@ -4,25 +4,25 @@
 
 // The mobile shell of one browser window: toolbar (back, address bar, tabs, menu), the layer that
 // holds the tabs tray / sheets / gesture indicators, and the state that keeps them in sync with
-// the browser. Everything is gated on the root attribute ffx-mobile (window at most 700 CSS px
+// the browser. Everything is gated on the root attribute mui-mobile (window at most 700 CSS px
 // wide); a wide window shows the unchanged desktop UI.
 //
 // Nothing is moved or removed in Firefox's own toolbar model (CustomizableUI state in the profile
 // stays as it is): the shell hides widgets with CSS and adds its own buttons next to them.
 
-import { el, icon, iconButton, nextFrame } from "chrome://furifox-mobile/content/modules/Dom.sys.mjs";
-import { S } from "chrome://furifox-mobile/content/modules/Strings.sys.mjs";
-import { MobilePrefs } from "chrome://furifox-mobile/content/modules/Prefs.sys.mjs";
+import { el, icon, iconButton, nextFrame } from "chrome://mobile-ui/content/modules/Dom.sys.mjs";
+import { S } from "chrome://mobile-ui/content/modules/Strings.sys.mjs";
+import { MobilePrefs } from "chrome://mobile-ui/content/modules/Prefs.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
-  TabsTray: "chrome://furifox-mobile/content/modules/TabsTray.sys.mjs",
-  MenuSheet: "chrome://furifox-mobile/content/modules/MenuSheet.sys.mjs",
-  Library: "chrome://furifox-mobile/content/modules/Library.sys.mjs",
-  Gestures: "chrome://furifox-mobile/content/modules/Gestures.sys.mjs",
+  TabsTray: "chrome://mobile-ui/content/modules/TabsTray.sys.mjs",
+  MenuSheet: "chrome://mobile-ui/content/modules/MenuSheet.sys.mjs",
+  Library: "chrome://mobile-ui/content/modules/Library.sys.mjs",
+  Gestures: "chrome://mobile-ui/content/modules/Gestures.sys.mjs",
   PrivateBrowsingUtils: "resource://gre/modules/PrivateBrowsingUtils.sys.mjs",
   ExtensionParent: "resource://gre/modules/ExtensionParent.sys.mjs",
-  FurifoxMobile: "chrome://furifox-mobile/content/boot.sys.mjs",
+  MobileUI: "chrome://mobile-ui/content/boot.sys.mjs",
 });
 
 // a phone in portrait, or in landscape (wide but very low)
@@ -42,7 +42,7 @@ export class Shell {
   }
 
   get mobile() {
-    return this.root.hasAttribute("ffx-mobile");
+    return this.root.hasAttribute("mui-mobile");
   }
 
   get gBrowser() {
@@ -58,15 +58,15 @@ export class Shell {
     this.mq.addEventListener("change", () => this.updateMode());
     if (this.webApp) {
       // Web app windows (PWAsForFirefox) keep their own chrome: popups and gestures only.
-      this.root.setAttribute("ffx-webapp", "");
+      this.root.setAttribute("mui-webapp", "");
     }
     this.updateMode();
     this.flipToolbarPopups();
 
     // The layer above the page: scrim, sheets, gesture indicators, toasts.
-    this.scrim = el(doc, "div", { id: "ffx-scrim", onclick: () => this.closeOverlay() });
-    this.toast = el(doc, "div", { id: "ffx-toast", role: "status" });
-    this.layer = el(doc, "div", { id: "ffx-layer" }, [this.scrim, this.toast]);
+    this.scrim = el(doc, "div", { id: "mui-scrim", onclick: () => this.closeOverlay() });
+    this.toast = el(doc, "div", { id: "mui-toast", role: "status" });
+    this.layer = el(doc, "div", { id: "mui-layer" }, [this.scrim, this.toast]);
     doc.body.append(this.layer);
     win.addEventListener("keydown", e => this.onKeyDown(e), true);
 
@@ -77,20 +77,20 @@ export class Shell {
     }
     this.navBar = navBar;
 
-    this.backButton = iconButton(doc, "back", S("back"), () => this.goBack(), { id: "ffx-back", class: "ffx-btn ffx-tb" });
+    this.backButton = iconButton(doc, "back", S("back"), () => this.goBack(), { id: "mui-back", class: "mui-btn mui-tb" });
     this.cancelButton = iconButton(doc, "back", S("cancel"), () => this.cancelEditing(), {
-      id: "ffx-cancel",
-      class: "ffx-btn ffx-tb",
+      id: "mui-cancel",
+      class: "mui-btn mui-tb",
     });
-    this.tabsCount = el(doc, "span", { class: "ffx-tabs-count", text: "1" });
+    this.tabsCount = el(doc, "span", { class: "mui-tabs-count", text: "1" });
     this.tabsButton = el(
       doc,
       "button",
-      { id: "ffx-tabs", class: "ffx-btn ffx-tb", title: S("tabs"), "aria-label": S("tabs"), onclick: () => this.toggleTray() },
+      { id: "mui-tabs", class: "mui-btn mui-tb", title: S("tabs"), "aria-label": S("tabs"), onclick: () => this.toggleTray() },
       [this.tabsCount]
     );
-    this.menuButton = iconButton(doc, "more", S("menu"), () => this.toggleMenu(), { id: "ffx-menu", class: "ffx-btn ffx-tb" });
-    this.progress = el(doc, "div", { id: "ffx-progress" }, [el(doc, "div", { id: "ffx-progress-bar" })]);
+    this.menuButton = iconButton(doc, "more", S("menu"), () => this.toggleMenu(), { id: "mui-menu", class: "mui-btn mui-tb" });
+    this.progress = el(doc, "div", { id: "mui-progress" }, [el(doc, "div", { id: "mui-progress-bar" })]);
 
     navBar.insertBefore(this.backButton, target);
     navBar.insertBefore(this.cancelButton, target);
@@ -118,7 +118,7 @@ export class Shell {
   flipToolbarPopups() {
     const { win } = this;
     const proto = win.XULPopupElement?.prototype;
-    if (!proto || proto.ffxFlipped) {
+    if (!proto || proto.muiFlipped) {
       return;
     }
     const shell = this;
@@ -158,11 +158,11 @@ export class Shell {
           }
         }
       } catch (e) {
-        console.error("Furifox mobile: popup position", e);
+        console.error("Mobile UI: popup position", e);
       }
       return original.call(this, anchor, options, ...rest);
     };
-    proto.ffxFlipped = true;
+    proto.muiFlipped = true;
   }
 
   /** browser-delayed-startup-finished: gBrowser, gURLBar and the commands exist. */
@@ -185,14 +185,14 @@ export class Shell {
     watch("Browser:Forward", () => this.updateNavState());
     watch("Browser:Stop", () => this.updateNavState());
 
-    Services.prefs.addObserver("furifox.mobile-ui.", this);
-    win.addEventListener("unload", () => Services.prefs.removeObserver("furifox.mobile-ui.", this), { once: true });
+    Services.prefs.addObserver("mobile-ui.", this);
+    win.addEventListener("unload", () => Services.prefs.removeObserver("mobile-ui.", this), { once: true });
 
     if (this.navBar) {
       // Reload / stop (clear while editing) inside the address field.
       this.reloadButton = iconButton(doc, "reload", S("reload"), () => this.onReloadButton(), {
-        id: "ffx-reload",
-        class: "ffx-btn",
+        id: "mui-reload",
+        class: "mui-btn",
       });
       doc.querySelector("#urlbar .urlbar-input-container")?.append(this.reloadButton);
       this.updateReloadButton();
@@ -223,9 +223,9 @@ export class Shell {
 
   updateMode() {
     const touch = this.mq.matches;
-    this.root.toggleAttribute("ffx-touch", touch);
-    this.root.toggleAttribute("ffx-mobile", touch && !this.webApp);
-    this.root.toggleAttribute("ffx-toolbar-top", MobilePrefs.get("toolbar.top"));
+    this.root.toggleAttribute("mui-touch", touch);
+    this.root.toggleAttribute("mui-mobile", touch && !this.webApp);
+    this.root.toggleAttribute("mui-toolbar-top", MobilePrefs.get("toolbar.top"));
     if (!touch) {
       this.closeOverlay();
     }
@@ -233,7 +233,7 @@ export class Shell {
 
   /** Phone-sized window (the shell itself is only shown when it is also not a web app). */
   get touch() {
-    return this.root.hasAttribute("ffx-touch");
+    return this.root.hasAttribute("mui-touch");
   }
 
   // ---- state --------------------------------------------------------------------------------
@@ -256,7 +256,7 @@ export class Shell {
     }
     const mode = this.editing ? "clear" : this.loading ? "stop" : "reload";
     const name = { clear: "close", stop: "close", reload: "reload" }[mode];
-    this.reloadButton.firstElementChild.className = `ffx-icon ffx-i-${name}`;
+    this.reloadButton.firstElementChild.className = `mui-icon mui-i-${name}`;
     this.reloadButton.title = S(mode);
     this.reloadButton.setAttribute("aria-label", S(mode));
     this.reloadButton.dataset.mode = mode;
@@ -329,7 +329,7 @@ export class Shell {
 
   setEditing(editing) {
     this.editing = editing;
-    this.root.toggleAttribute("ffx-editing", editing);
+    this.root.toggleAttribute("mui-editing", editing);
     if (editing) {
       this.closeOverlay();
     }
@@ -393,7 +393,7 @@ export class Shell {
     const other = this.otherWindow(wantPrivate);
     if (other) {
       other.focus();
-      lazy.FurifoxMobile.shellFor(other)?.showTray();
+      lazy.MobileUI.shellFor(other)?.showTray();
     } else {
       this.win.OpenBrowserWindow({ private: wantPrivate });
     }
@@ -444,11 +444,11 @@ export class Shell {
 
   showToast(text, action = null) {
     const { doc, toast, win } = this;
-    toast.replaceChildren(el(doc, "span", { class: "ffx-toast-text", text }));
+    toast.replaceChildren(el(doc, "span", { class: "mui-toast-text", text }));
     if (action) {
       toast.append(
         el(doc, "button", {
-          class: "ffx-toast-action",
+          class: "mui-toast-action",
           text: action.label,
           onclick: () => {
             this.hideToast();
@@ -482,7 +482,7 @@ export class Shell {
     }
     overlay.root.hidden = false;
     this.scrim.toggleAttribute("open", overlay.scrim !== false);
-    this.root.setAttribute("ffx-overlay", overlay.name || "");
+    this.root.setAttribute("mui-overlay", overlay.name || "");
     await nextFrame(this.win);
     if (this.overlay === overlay) {
       overlay.root.setAttribute("open", "");
@@ -509,7 +509,7 @@ export class Shell {
     }
     this.overlay = null;
     this.scrim.removeAttribute("open");
-    this.root.removeAttribute("ffx-overlay");
+    this.root.removeAttribute("mui-overlay");
     overlay.root.removeAttribute("open");
     overlay.root.style.transform = "";
     const finish = () => {

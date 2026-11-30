@@ -10,9 +10,9 @@
 // Previews are snapshots taken through the content process (WindowGlobalParent.drawSnapshot); they
 // are refreshed when the tray opens for tabs that were shown or loaded since their last snapshot.
 
-import { el, icon, iconButton, clamp } from "chrome://furifox-mobile/content/modules/Dom.sys.mjs";
-import { S } from "chrome://furifox-mobile/content/modules/Strings.sys.mjs";
-import { MobilePrefs } from "chrome://furifox-mobile/content/modules/Prefs.sys.mjs";
+import { el, icon, iconButton, clamp } from "chrome://mobile-ui/content/modules/Dom.sys.mjs";
+import { S } from "chrome://mobile-ui/content/modules/Strings.sys.mjs";
+import { MobilePrefs } from "chrome://mobile-ui/content/modules/Prefs.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -43,26 +43,26 @@ export class TabsTray {
 
   build() {
     const { doc } = this;
-    this.title = el(doc, "span", { class: "ffx-tray-title" });
-    this.grid = el(doc, "div", { class: "ffx-tray-grid" });
-    this.scroller = el(doc, "div", { class: "ffx-tray-scroll" }, [this.grid]);
+    this.title = el(doc, "span", { class: "mui-tray-title" });
+    this.grid = el(doc, "div", { class: "mui-tray-grid" });
+    this.scroller = el(doc, "div", { class: "mui-tray-scroll" }, [this.grid]);
     this.privateButton = el(
       doc,
       "button",
-      { class: "ffx-chip", onclick: () => this.togglePrivate() },
+      { class: "mui-chip", onclick: () => this.togglePrivate() },
       [icon(doc, "private"), el(doc, "span", { text: S("privateTabs") })]
     );
-    const header = el(doc, "div", { class: "ffx-tray-header" }, [
-      iconButton(doc, "back", S("close"), () => this.shell.closeOverlay(), { class: "ffx-btn ffx-tray-close" }),
+    const header = el(doc, "div", { class: "mui-tray-header" }, [
+      iconButton(doc, "back", S("close"), () => this.shell.closeOverlay(), { class: "mui-btn mui-tray-close" }),
       this.title,
       this.privateButton,
       iconButton(doc, "more", S("menu"), () => this.shell.openMenu("tabs")),
     ]);
-    this.root = el(doc, "div", { id: "ffx-tray", class: "ffx-overlay", hidden: true, role: "dialog", "aria-label": S("tabs") }, [
+    this.root = el(doc, "div", { id: "mui-tray", class: "mui-overlay", hidden: true, role: "dialog", "aria-label": S("tabs") }, [
       header,
       this.scroller,
-      el(doc, "div", { class: "ffx-tray-footer" }, [
-        el(doc, "button", { class: "ffx-fab", onclick: () => this.shell.newTab() }, [
+      el(doc, "div", { class: "mui-tray-footer" }, [
+        el(doc, "button", { class: "mui-fab", onclick: () => this.shell.newTab() }, [
           icon(doc, "plus"),
           el(doc, "span", { text: S("newTab") }),
         ]),
@@ -92,7 +92,7 @@ export class TabsTray {
   // ---- open / render -------------------------------------------------------------------------
 
   open() {
-    this.root.classList.toggle("ffx-list", !MobilePrefs.get("tabs.grid", true));
+    this.root.classList.toggle("mui-list", !MobilePrefs.get("tabs.grid", true));
     this.render();
     this.shell.openOverlay(this);
     const selected = this.cards.get(this.gBrowser.selectedTab);
@@ -127,17 +127,17 @@ export class TabsTray {
 
   makeCard(tab) {
     const { doc } = this;
-    const favicon = el(doc, "img", { class: "ffx-card-icon", alt: "" });
-    const label = el(doc, "span", { class: "ffx-card-title" });
-    const canvas = el(doc, "canvas", { class: "ffx-card-canvas" });
-    const placeholder = el(doc, "img", { class: "ffx-card-placeholder", alt: "" });
+    const favicon = el(doc, "img", { class: "mui-card-icon", alt: "" });
+    const label = el(doc, "span", { class: "mui-card-title" });
+    const canvas = el(doc, "canvas", { class: "mui-card-canvas" });
+    const placeholder = el(doc, "img", { class: "mui-card-placeholder", alt: "" });
     const close = iconButton(doc, "close", S("closeTab"), event => {
       event.stopPropagation();
       this.closeTab(tab);
-    }, { class: "ffx-btn ffx-card-close" });
-    const card = el(doc, "div", { class: "ffx-card", role: "button", tabindex: "0" }, [
-      el(doc, "div", { class: "ffx-card-head" }, [favicon, label, close]),
-      el(doc, "div", { class: "ffx-card-thumb" }, [placeholder, canvas]),
+    }, { class: "mui-btn mui-card-close" });
+    const card = el(doc, "div", { class: "mui-card", role: "button", tabindex: "0" }, [
+      el(doc, "div", { class: "mui-card-head" }, [favicon, label, close]),
+      el(doc, "div", { class: "mui-card-thumb" }, [placeholder, canvas]),
     ]);
     card._parts = { favicon, label, canvas, placeholder };
     this.updateCard(tab, card);
@@ -316,12 +316,12 @@ export class TabsTray {
   makeSwipeable(card, tab) {
     let start = null;
     const reset = animate => {
-      card.style.transition = animate ? "transform 200ms var(--ffx-ease), opacity 200ms" : "";
+      card.style.transition = animate ? "transform 200ms var(--mui-ease), opacity 200ms" : "";
       card.style.transform = "";
       card.style.opacity = "";
     };
     card.addEventListener("pointerdown", event => {
-      if (!event.isPrimary || event.target.closest(".ffx-card-close")) {
+      if (!event.isPrimary || event.target.closest(".mui-card-close")) {
         return;
       }
       start = { x: event.clientX, y: event.clientY, t: event.timeStamp, active: false, id: event.pointerId };

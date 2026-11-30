@@ -2,7 +2,7 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-/* Furifox mobile shell: Firefox's own pages (about:...) on a phone-sized window. Registered as a
+/* Mobile shell: Firefox's own pages (about:...) on a phone-sized window. Registered as a
  * user sheet in every process (boot.sys.mjs); every rule sits inside @-moz-document, so web pages
  * never match anything here. about:preferences has its own sheet (settings.css). */
 
@@ -11,24 +11,24 @@
 /* ---- about:addons: categories as a strip of chips on top (SettingsPage.sys.mjs), full width list -- */
 
 @-moz-document url-prefix("about:addons") {
-  #ffx-nav-strip {
+  #mui-nav-strip {
     display: none;
   }
 
   @media (max-width: 700px), (max-height: 540px) {
-    :root[ffx-addons] {
+    :root[mui-addons] {
       --size-item-large: 44px;
     }
 
-    :root[ffx-addons] #full {
+    :root[mui-addons] #full {
       display: block !important;
     }
 
-    :root[ffx-addons] #sidebar {
+    :root[mui-addons] #sidebar {
       display: none !important;
     }
 
-    :root[ffx-addons] #content {
+    :root[mui-addons] #content {
       box-sizing: border-box;
       width: 100% !important;
       max-width: 100% !important;
@@ -36,13 +36,13 @@
       padding-inline: 12px !important;
     }
 
-    :root[ffx-addons] :is(#main, addon-page-header, addon-list, addon-card, recommended-addon-card) {
+    :root[mui-addons] :is(#main, addon-page-header, addon-list, addon-card, recommended-addon-card) {
       box-sizing: border-box;
       min-width: 0 !important;
       max-width: 100% !important;
     }
 
-    #ffx-nav-strip {
+    #mui-nav-strip {
       position: sticky;
       top: 0;
       z-index: 3;
@@ -56,7 +56,7 @@
       box-shadow: 0 1px 0 color-mix(in srgb, currentColor 12%, transparent);
     }
 
-    .ffx-nav-chip {
+    .mui-nav-chip {
       appearance: none;
       flex: none;
       display: inline-flex;
@@ -73,13 +73,13 @@
       white-space: nowrap;
     }
 
-    .ffx-nav-chip[selected] {
+    .mui-nav-chip[selected] {
       border-color: transparent;
       background: var(--color-accent-primary, AccentColor);
       color: var(--button-text-color-primary, AccentColorText);
     }
 
-    .ffx-chip-icon {
+    .mui-chip-icon {
       width: 16px;
       height: 16px;
       -moz-context-properties: fill, stroke;

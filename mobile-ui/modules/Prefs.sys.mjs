@@ -4,16 +4,16 @@
 
 // Default prefs of the mobile shell (default branch: the user's own values always win).
 // Performance/graphics/media defaults are NOT here, they are compiled into the build
-// (config/prefs/furifox.js). The list started from mobile-config-firefox 5.4 (MPL-2.0,
+// (config/prefs/sorrel.js). The list started from mobile-config-firefox 5.4 (MPL-2.0,
 // (c) Danny Colin and contributors); its relaxation of privacy.reduceTimerPrecision* is not taken.
 
 const DEFAULTS = {
-  // --- the shell's own switches (about:config, Settings > Furifox) ---
-  "furifox.mobile-ui.toolbar.top": false, // address bar at the top instead of the bottom
-  "furifox.mobile-ui.gestures.edge-navigation": true, // swipe from a screen edge: back / forward
-  "furifox.mobile-ui.gestures.toolbar-swipe": true, // swipe on the toolbar: switch tabs / open tray
-  "furifox.mobile-ui.gestures.pull-to-refresh": true,
-  "furifox.mobile-ui.tabs.grid": true, // tabs tray: grid of previews (false: compact list)
+  // --- the shell's own switches (about:config, Settings > Sorrel mobile interface) ---
+  "mobile-ui.toolbar.top": false, // address bar at the top instead of the bottom
+  "mobile-ui.gestures.edge-navigation": true, // swipe from a screen edge: back / forward
+  "mobile-ui.gestures.toolbar-swipe": true, // swipe on the toolbar: switch tabs / open tray
+  "mobile-ui.gestures.pull-to-refresh": true,
+  "mobile-ui.tabs.grid": true, // tabs tray: grid of previews (false: compact list)
 
   // --- a phone has one window and no mouse ---
   "browser.tabs.closeWindowWithLastTab": false,
@@ -93,12 +93,12 @@ export const MobilePrefs = {
           branch.setStringPref(name, value);
         }
       } catch (e) {
-        console.error(`Furifox mobile: default pref ${name}`, e);
+        console.error(`Mobile UI: default pref ${name}`, e);
       }
     }
   },
 
   get(name, fallback = false) {
-    return Services.prefs.getBoolPref(`furifox.mobile-ui.${name}`, fallback);
+    return Services.prefs.getBoolPref(`mobile-ui.${name}`, fallback);
   },
 };

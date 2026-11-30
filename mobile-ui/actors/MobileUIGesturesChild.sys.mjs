@@ -16,7 +16,7 @@
 // (maps, canvases, carousels).
 
 const SLOP = 10;
-const PREF = "furifox.mobile-ui.gestures.pull-to-refresh";
+const PREF = "mobile-ui.gestures.pull-to-refresh";
 
 function scrollTopOf(win) {
   const x = {};
@@ -29,7 +29,7 @@ function scrollTopOf(win) {
   }
 }
 
-export class FurifoxGesturesChild extends JSWindowActorChild {
+export class MobileUIGesturesChild extends JSWindowActorChild {
   handleEvent(event) {
     if (!event.isTrusted) {
       return; // a page can dispatch TouchEvents itself; only the user's fingers count

@@ -1,4 +1,4 @@
-# Locales packaged into Furifox (build/scripts/l10n-repack.sh, D27); en-US is always included.
+# Locales packaged into Sorrel (build/scripts/l10n-repack.sh, D27); en-US is always included.
 # One locale code per line, or the single word `all` = every locale of
 # browser/locales/l10n-changesets.json that Mozilla builds for linux64-aarch64 (102 for 161.0).
 # Size (omni.ja is stored uncompressed): ~1.45 MiB installed per locale; all 102 = +145 MiB

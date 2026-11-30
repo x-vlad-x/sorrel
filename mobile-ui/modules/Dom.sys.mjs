@@ -31,14 +31,14 @@ export function el(doc, tag, props = {}, children = []) {
   return node;
 }
 
-/** An icon: <span class="ffx-icon ffx-i-NAME">; the image comes from css/shell.css. */
+/** An icon: <span class="mui-icon mui-i-NAME">; the image comes from css/shell.css. */
 export function icon(doc, name) {
-  return el(doc, "span", { class: `ffx-icon ffx-i-${name}`, "aria-hidden": "true" });
+  return el(doc, "span", { class: `mui-icon mui-i-${name}`, "aria-hidden": "true" });
 }
 
 /** A round icon button. */
 export function iconButton(doc, name, label, onclick, extra = {}) {
-  return el(doc, "button", { class: "ffx-btn", title: label, "aria-label": label, onclick, ...extra }, [
+  return el(doc, "button", { class: "mui-btn", title: label, "aria-label": label, onclick, ...extra }, [
     icon(doc, name),
   ]);
 }

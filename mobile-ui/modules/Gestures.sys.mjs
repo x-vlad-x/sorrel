@@ -2,16 +2,16 @@
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
-// Touch gestures of the mobile shell (all can be switched off, furifox.mobile-ui.gestures.*):
+// Touch gestures of the mobile shell (all can be switched off, mobile-ui.gestures.*):
 //   toolbar      swipe sideways = previous / next tab, swipe towards the page = tabs tray
 //   screen edge  swipe inwards from the left edge = back, from the right edge = forward
 //   page         pull down at the very top = reload (detected in the content process by
-//                actors/FurifoxGesturesChild.sys.mjs, drawn here)
+//                actors/MobileUIGesturesChild.sys.mjs, drawn here)
 //   sheets       drag the handle away = close
 // Everything that follows the finger is a transform on an element of the browser window.
 
-import { el, icon, clamp } from "chrome://furifox-mobile/content/modules/Dom.sys.mjs";
-import { MobilePrefs } from "chrome://furifox-mobile/content/modules/Prefs.sys.mjs";
+import { el, icon, clamp } from "chrome://mobile-ui/content/modules/Dom.sys.mjs";
+import { MobilePrefs } from "chrome://mobile-ui/content/modules/Prefs.sys.mjs";
 
 const SLOP = 12; // px before a movement counts as a gesture
 const TAB_COMMIT = 72; // px of sideways travel that switches the tab
@@ -28,10 +28,10 @@ export class Gestures {
 
   init() {
     const { doc, shell } = this;
-    this.edgeLeft = el(doc, "div", { class: "ffx-edge", "data-side": "left" });
-    this.edgeRight = el(doc, "div", { class: "ffx-edge", "data-side": "right" });
-    this.navIndicator = el(doc, "div", { id: "ffx-nav-indicator" }, [icon(doc, "back")]);
-    this.pullIndicator = el(doc, "div", { id: "ffx-pull" }, [icon(doc, "reload")]);
+    this.edgeLeft = el(doc, "div", { class: "mui-edge", "data-side": "left" });
+    this.edgeRight = el(doc, "div", { class: "mui-edge", "data-side": "right" });
+    this.navIndicator = el(doc, "div", { id: "mui-nav-indicator" }, [icon(doc, "back")]);
+    this.pullIndicator = el(doc, "div", { id: "mui-pull" }, [icon(doc, "reload")]);
     shell.layer.append(this.edgeLeft, this.edgeRight, this.navIndicator, this.pullIndicator);
     this.initEdge(this.edgeLeft, 1);
     this.initEdge(this.edgeRight, -1);
@@ -73,7 +73,7 @@ export class Gestures {
       const dx = event.clientX - g.x;
       const dy = event.clientY - g.y;
       if (!g.mode) {
-        const towardsPage = this.shell.root.hasAttribute("ffx-toolbar-top") ? dy : -dy;
+        const towardsPage = this.shell.root.hasAttribute("mui-toolbar-top") ? dy : -dy;
         if (towardsPage > SLOP * 1.5 && Math.abs(dy) > Math.abs(dx)) {
           finish();
           this.suppressClick(bar);
@@ -114,7 +114,7 @@ export class Gestures {
       const commit =
         event.type === "pointerup" && state.target && (Math.abs(dx) > TAB_COMMIT || Math.abs(velocity) > FLICK);
       if (!commit) {
-        node.style.transition = "transform 220ms var(--ffx-ease), opacity 220ms";
+        node.style.transition = "transform 220ms var(--mui-ease), opacity 220ms";
         node.style.transform = "";
         node.style.opacity = "";
         return;
@@ -133,7 +133,7 @@ export class Gestures {
         node.style.transform = `translateX(${-direction * width * 0.5}px)`;
         this.win.requestAnimationFrame(() =>
           this.win.requestAnimationFrame(() => {
-            node.style.transition = "transform 200ms var(--ffx-ease), opacity 200ms";
+            node.style.transition = "transform 200ms var(--mui-ease), opacity 200ms";
             node.style.transform = "";
             node.style.opacity = "";
           })
@@ -196,7 +196,7 @@ export class Gestures {
         g.active = true;
         const node = indicator();
         node.dataset.side = inward > 0 ? "left" : "right";
-        node.firstElementChild.className = `ffx-icon ffx-i-${g.back ? "back" : "forward"}`;
+        node.firstElementChild.className = `mui-icon mui-i-${g.back ? "back" : "forward"}`;
         node.style.top = `${clamp(g.y, 60, this.win.innerHeight - 120)}px`;
         node.style.transition = "none";
         node.toggleAttribute("impossible", !g.possible);
@@ -253,7 +253,7 @@ export class Gestures {
     node.removeAttribute("armed");
     if (commit) {
       node.setAttribute("loading", "");
-      node.style.transition = "transform 160ms var(--ffx-ease)";
+      node.style.transition = "transform 160ms var(--mui-ease)";
       node.style.transform = `translate(-50%, ${PULL_COMMIT}px)`;
       this.win.BrowserCommands.reload();
       this.win.setTimeout(() => this.hidePull(), 700);

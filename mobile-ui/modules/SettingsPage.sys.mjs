@@ -15,10 +15,10 @@ const HTML_NS = "http://www.w3.org/1999/xhtml";
 const MOBILE_QUERY = "(max-width: 700px), (max-height: 540px)";
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
-  S: "chrome://furifox-mobile/content/modules/Strings.sys.mjs",
+  S: "chrome://mobile-ui/content/modules/Strings.sys.mjs",
 });
 
-// [pref suffix below furifox.mobile-ui., string key]
+// [pref suffix below mobile-ui., string key]
 const SHELL_SWITCHES = [
   ["toolbar.top", "toolbarTop"],
   ["tabs.grid", "tabsGrid"],
@@ -61,14 +61,14 @@ class MobileSettings {
       return; // not the settings page this module knows
     }
     this.root = doc.documentElement;
-    this.root.setAttribute("ffx-settings", "");
+    this.root.setAttribute("mui-settings", "");
 
-    this.title = el(doc, "span", { class: "ffx-set-title", text: lazy.S("categories") });
-    this.bar = el(doc, "div", { id: "ffx-set-bar" }, [
-      el(doc, "button", { id: "ffx-set-back", "aria-label": lazy.S("back"), onclick: () => this.showMenu() }),
+    this.title = el(doc, "span", { class: "mui-set-title", text: lazy.S("categories") });
+    this.bar = el(doc, "div", { id: "mui-set-bar" }, [
+      el(doc, "button", { id: "mui-set-back", "aria-label": lazy.S("back"), onclick: () => this.showMenu() }),
       this.title,
     ]);
-    this.menu = el(doc, "div", { id: "ffx-set-menu" });
+    this.menu = el(doc, "div", { id: "mui-set-menu" });
     container.prepend(this.bar);
     (search || this.bar).after(this.menu);
 
@@ -111,7 +111,7 @@ class MobileSettings {
   }
 
   render() {
-    this.root.setAttribute("ffx-view", this.view);
+    this.root.setAttribute("mui-view", this.view);
     if (this.view === "menu") {
       this.buildMenu();
     }
@@ -127,7 +127,7 @@ class MobileSettings {
       this.searchInput.dispatchEvent(new this.win.Event("input", { bubbles: true }));
     }
     this.doc.activeElement?.blur?.();
-    this.root.removeAttribute("ffx-searching");
+    this.root.removeAttribute("mui-searching");
     this.view = "menu";
     this.render();
     this.scrollTop();
@@ -135,7 +135,7 @@ class MobileSettings {
 
   showPane(view) {
     this.view = "pane";
-    this.root.setAttribute("ffx-view", "pane");
+    this.root.setAttribute("mui-view", "pane");
     // the pane is built and shown asynchronously: start it at its top once it is there
     this.scrollOnPaneShown = true;
     this.win.clearTimeout(this.scrollTimer);
@@ -143,7 +143,7 @@ class MobileSettings {
     try {
       this.win.gotoPref(view);
     } catch (e) {
-      console.error("Furifox settings:", e);
+      console.error("Mobile UI settings:", e);
     }
     this.updateTitle();
     this.scrollTop();
@@ -159,11 +159,11 @@ class MobileSettings {
   /** Typing in "Find in Settings" shows Firefox's results pane; clearing it returns to the list. */
   onSearchInput() {
     const searching = !!this.searchInput?.value;
-    const wasSearching = this.root.hasAttribute("ffx-searching");
-    this.root.toggleAttribute("ffx-searching", searching);
+    const wasSearching = this.root.hasAttribute("mui-searching");
+    this.root.toggleAttribute("mui-searching", searching);
     if (searching) {
       this.view = "pane";
-      this.root.setAttribute("ffx-view", "pane");
+      this.root.setAttribute("mui-view", "pane");
     } else if (wasSearching) {
       this.view = "menu";
       this.render();
@@ -213,7 +213,7 @@ class MobileSettings {
     }
     this.repairedQuery = value;
     pane.query = null;
-    pane.searchFunction({ target: this.searchInput }).catch(e => console.error("Furifox settings: search", e));
+    pane.searchFunction({ target: this.searchInput }).catch(e => console.error("Mobile UI settings: search", e));
   }
 
   updateTitle() {
@@ -221,7 +221,7 @@ class MobileSettings {
       return;
     }
     let text = lazy.S("categories");
-    if (this.root.hasAttribute("ffx-searching")) {
+    if (this.root.hasAttribute("mui-searching")) {
       // Firefox's own "Search results" heading (hidden by the sheet, the bar names it)
       text = this.doc.getElementById("search-query-header")?.textContent.trim() || text;
     } else if (this.view === "pane") {
@@ -241,7 +241,7 @@ class MobileSettings {
     let group = [];
     const flush = () => {
       if (group.length) {
-        groups.push(el(doc, "div", { class: "ffx-set-group" }, group));
+        groups.push(el(doc, "div", { class: "mui-set-group" }, group));
         group = [];
       }
     };
@@ -260,7 +260,7 @@ class MobileSettings {
         lastSlot = slot;
       }
       const view = node.getAttribute("view");
-      const label = el(doc, "span", { class: "ffx-set-label" });
+      const label = el(doc, "span", { class: "mui-set-label" });
       const l10nId = node.getAttribute("data-l10n-id");
       if (l10nId) {
         doc.l10n.setAttributes(label, l10nId);
@@ -268,10 +268,10 @@ class MobileSettings {
         label.textContent = node.textContent.trim();
       }
       group.push(
-        el(doc, "button", { class: "ffx-set-row", onclick: () => (view ? this.showPane(view) : node.click()) }, [
-          el(doc, "img", { class: "ffx-set-icon", alt: "", src: node.getAttribute("iconsrc") || "" }),
+        el(doc, "button", { class: "mui-set-row", onclick: () => (view ? this.showPane(view) : node.click()) }, [
+          el(doc, "img", { class: "mui-set-icon", alt: "", src: node.getAttribute("iconsrc") || "" }),
           label,
-          el(doc, "span", { class: "ffx-set-chevron" }),
+          el(doc, "span", { class: "mui-set-chevron" }),
         ])
       );
     }
@@ -283,17 +283,17 @@ class MobileSettings {
   shellCard() {
     const { doc } = this;
     const rows = SHELL_SWITCHES.map(([suffix, key]) => {
-      const pref = `furifox.mobile-ui.${suffix}`;
-      const input = el(doc, "input", { type: "checkbox", class: "ffx-set-toggle" });
+      const pref = `mobile-ui.${suffix}`;
+      const input = el(doc, "input", { type: "checkbox", class: "mui-set-toggle" });
       input.checked = Services.prefs.getBoolPref(pref, false);
       input.addEventListener("change", () => Services.prefs.setBoolPref(pref, input.checked));
-      return el(doc, "label", { class: "ffx-set-row ffx-set-switch" }, [
-        el(doc, "span", { class: "ffx-set-label", text: lazy.S(key) }),
+      return el(doc, "label", { class: "mui-set-row mui-set-switch" }, [
+        el(doc, "span", { class: "mui-set-label", text: lazy.S(key) }),
         input,
       ]);
     });
-    return el(doc, "div", { class: "ffx-set-group" }, [
-      el(doc, "div", { class: "ffx-set-heading", text: lazy.S("furifoxSettings") }),
+    return el(doc, "div", { class: "mui-set-group" }, [
+      el(doc, "div", { class: "mui-set-heading", text: lazy.S("shellSettings") }),
       ...rows,
     ]);
   }
@@ -316,8 +316,8 @@ class MobileAddons {
     if (!this.nav || !content) {
       return;
     }
-    doc.documentElement.setAttribute("ffx-addons", "");
-    this.strip = el(doc, "div", { id: "ffx-nav-strip", role: "tablist" });
+    doc.documentElement.setAttribute("mui-addons", "");
+    this.strip = el(doc, "div", { id: "mui-nav-strip", role: "tablist" });
     content.prepend(this.strip);
     const sync = () => win.requestAnimationFrame(() => this.sync());
     this.nav.addEventListener("change-view", sync);
@@ -342,9 +342,9 @@ class MobileAddons {
     if (key !== this.key) {
       this.key = key;
       this.chips = buttons.map(button => {
-        const chip = el(doc, "button", { class: "ffx-nav-chip", role: "tab", onclick: () => this.activate(button) }, [
-          el(doc, "img", { class: "ffx-chip-icon", alt: "", src: button.getAttribute("iconsrc") || "" }),
-          el(doc, "span", { class: "ffx-chip-label" }),
+        const chip = el(doc, "button", { class: "mui-nav-chip", role: "tab", onclick: () => this.activate(button) }, [
+          el(doc, "img", { class: "mui-chip-icon", alt: "", src: button.getAttribute("iconsrc") || "" }),
+          el(doc, "span", { class: "mui-chip-label" }),
         ]);
         chip._button = button;
         return chip;
@@ -371,7 +371,7 @@ class MobileAddons {
 }
 
 const PAGES = [
-  [/^about:(preferences|settings)([#?]|$)/, MobileSettings, "chrome://furifox-mobile/content/css/settings.css"],
+  [/^about:(preferences|settings)([#?]|$)/, MobileSettings, "chrome://mobile-ui/content/css/settings.css"],
   [/^about:addons([#?]|$)/, MobileAddons, null],
 ];
 
@@ -395,7 +395,7 @@ export const SettingsPage = {
       try {
         win.windowUtils.loadSheetUsingURIString(sheet, win.windowUtils.AUTHOR_SHEET);
       } catch (e) {
-        console.error("Furifox settings: sheet", e);
+        console.error("Mobile UI settings: sheet", e);
       }
     }
     win.addEventListener(
@@ -404,7 +404,7 @@ export const SettingsPage = {
         try {
           new Handler(win).init();
         } catch (e) {
-          console.error("Furifox settings:", e);
+          console.error("Mobile UI settings:", e);
         }
       },
       { once: true }

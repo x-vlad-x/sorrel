@@ -6,7 +6,7 @@
 // webext-ublock-origin-firefox, in /usr/share/mozilla/extensions/<app id>/ and
 // /usr/lib/mozilla/extensions/<app id>/; root-owned) are meant to be on, as in the system firefox,
 // which ships extensions.autoDisableScopes=3 (only profile and user scopes need the user's consent).
-// Furifox's shell sets the same default (Prefs.sys.mjs). Profiles that met such an extension before
+// The mobile shell sets the same default (Prefs.sys.mjs). Profiles that met such an extension before
 // that default have it disabled and never shown to the user: until the shell opened toolbar popups
 // above the bottom toolbar, the confirmation prompt of the toggle in about:addons was off-screen, so
 // it could not be turned on at all. Those are enabled once; an extension the user has accepted and
@@ -19,7 +19,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   AddonManager: "resource://gre/modules/AddonManager.sys.mjs",
 });
 
-const DONE_PREF = "furifox.mobile-ui.migration.system-addons";
+const DONE_PREF = "mobile-ui.migration.system-addons";
 
 export const SystemAddons = {
   async migrate() {
@@ -40,10 +40,10 @@ export const SystemAddons = {
         ) {
           await addon.enable();
           addon.markAsSeen();
-          console.info(`Furifox mobile: enabled system extension ${addon.id}`);
+          console.info(`Mobile UI: enabled system extension ${addon.id}`);
         }
       } catch (e) {
-        console.error(`Furifox mobile: system extension ${addon.id}`, e);
+        console.error(`Mobile UI: system extension ${addon.id}`, e);
       }
     }
     Services.prefs.setBoolPref(DONE_PREF, true);

@@ -8,19 +8,19 @@
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
-  FurifoxMobile: "chrome://furifox-mobile/content/boot.sys.mjs",
+  MobileUI: "chrome://mobile-ui/content/boot.sys.mjs",
 });
 
 const RELEASE_INTERVAL_MS = 1500;
 const lastRelease = new WeakMap(); // <browser> -> time of the last accepted release
 
-export class FurifoxGesturesParent extends JSWindowActorParent {
+export class MobileUIGesturesParent extends JSWindowActorParent {
   receiveMessage(message) {
     if (message.name !== "Pull") {
       return;
     }
     const browser = this.browsingContext?.top?.embedderElement;
-    const shell = browser && lazy.FurifoxMobile.shells.get(browser.ownerDocument);
+    const shell = browser && lazy.MobileUI.shells.get(browser.ownerDocument);
     const { phase, distance } = message.data || {};
     if (!shell?.gestures || !["move", "end", "cancel"].includes(phase) || !Number.isFinite(distance)) {
       return;

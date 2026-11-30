@@ -3,7 +3,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 // Strings of the mobile shell. English is the fallback; a locale table overrides it when the
-// application locale starts with its key (the shell follows the language of Furifox itself).
+// application locale starts with its key (the shell follows the language of Sorrel itself).
 
 const EN = {
   back: "Back",
@@ -79,7 +79,7 @@ const EN = {
   toolbarTop: "Address bar at the top",
   gestures: "Gestures",
   appearance: "Appearance",
-  furifoxSettings: "Furifox mobile interface",
+  shellSettings: "Sorrel mobile interface",
   gestureEdge: "Swipe from a screen edge to go back or forward",
   gestureToolbar: "Swipe on the address bar to switch tabs, swipe up for all tabs",
   gesturePull: "Pull down at the top of a page to reload",
@@ -166,7 +166,7 @@ const RU = {
   toolbarTop: "Адресная строка сверху",
   gestures: "Жесты",
   appearance: "Внешний вид",
-  furifoxSettings: "Мобильный интерфейс Furifox",
+  shellSettings: "Мобильный интерфейс Sorrel",
   gestureEdge: "Свайп от края экрана — назад или вперёд",
   gestureToolbar: "Свайп по адресной строке — переключение вкладок, вверх — все вкладки",
   gesturePull: "Потянуть страницу вниз в самом верху — обновить",

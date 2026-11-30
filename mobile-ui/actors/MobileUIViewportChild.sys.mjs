@@ -5,9 +5,9 @@
 // Content-process half of modules/Viewport.sys.mjs: a process actor that only observes
 // document-element-inserted. It has no parent side and sends no messages.
 
-import { fixViewport } from "chrome://furifox-mobile/content/modules/Viewport.sys.mjs";
+import { fixViewport } from "chrome://mobile-ui/content/modules/Viewport.sys.mjs";
 
-export class FurifoxViewportChild extends JSProcessActorChild {
+export class MobileUIViewportChild extends JSProcessActorChild {
   observe(subject, topic) {
     if (topic === "document-element-inserted") {
       fixViewport(subject);

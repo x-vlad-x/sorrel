@@ -3,16 +3,16 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 
 /* about:preferences on a phone-sized window (modules/SettingsPage.sys.mjs adds the bar, the list
- * of categories and the attributes ffx-settings / ffx-view on the root). */
+ * of categories and the attributes mui-settings / mui-view on the root). */
 
-#ffx-set-bar,
-#ffx-set-menu {
+#mui-set-bar,
+#mui-set-menu {
   display: none;
 }
 
 @media (max-width: 700px), (max-height: 540px) {
   /* Touch-sized controls: Firefox's components take their sizes from these design tokens. */
-  :root[ffx-settings] {
+  :root[mui-settings] {
     --size-item-small: 22px;
     --size-item-medium: 28px;
     --size-item-large: 44px;
@@ -22,16 +22,16 @@
     overflow-x: clip;
   }
 
-  :root[ffx-settings] #categories {
+  :root[mui-settings] #categories {
     display: none !important;
   }
 
-  :root[ffx-settings] :is(#preferences-stack, #preferences-stack > hbox) {
+  :root[mui-settings] :is(#preferences-stack, #preferences-stack > hbox) {
     min-width: 0 !important;
     width: 100% !important;
   }
 
-  :root[ffx-settings] .main-content {
+  :root[mui-settings] .main-content {
     min-width: 0 !important;
     width: 100% !important;
     padding: 0 !important;
@@ -40,7 +40,7 @@
     scroll-padding-top: 56px;
   }
 
-  :root[ffx-settings] .pane-container {
+  :root[mui-settings] .pane-container {
     box-sizing: border-box;
     min-width: 0 !important;
     max-width: none !important;
@@ -49,14 +49,14 @@
     padding: 0 12px 32px !important;
   }
 
-  :root[ffx-settings] #mainPrefPane {
+  :root[mui-settings] #mainPrefPane {
     min-width: 0 !important;
     max-width: 100% !important;
     width: 100% !important;
     padding: 0 !important;
   }
 
-  :root[ffx-settings] #search-container {
+  :root[mui-settings] #search-container {
     position: static !important;
     width: auto !important;
     min-width: 0 !important;
@@ -65,14 +65,14 @@
     background: none !important;
   }
 
-  :root[ffx-settings] #searchInput {
+  :root[mui-settings] #searchInput {
     width: 100% !important;
     max-width: none !important;
   }
 
   /* ---- the bar ------------------------------------------------------------------------------- */
 
-  #ffx-set-bar {
+  #mui-set-bar {
     position: sticky;
     top: 0;
     z-index: 5;
@@ -86,11 +86,11 @@
     color: var(--text-color, CanvasText);
   }
 
-  :root[ffx-view="pane"] #ffx-set-bar {
+  :root[mui-view="pane"] #mui-set-bar {
     box-shadow: 0 1px 0 color-mix(in srgb, currentColor 12%, transparent);
   }
 
-  #ffx-set-back {
+  #mui-set-back {
     appearance: none;
     flex: none;
     width: 44px;
@@ -103,19 +103,19 @@
     color: inherit;
   }
 
-  #ffx-set-back:active {
+  #mui-set-back:active {
     background-color: color-mix(in srgb, currentColor 14%, transparent);
   }
 
-  #ffx-set-back:dir(rtl) {
+  #mui-set-back:dir(rtl) {
     transform: scaleX(-1);
   }
 
-  :root[ffx-view="menu"] #ffx-set-back {
+  :root[mui-view="menu"] #mui-set-back {
     display: none;
   }
 
-  .ffx-set-title {
+  .mui-set-title {
     flex: 1;
     min-width: 0;
     padding: 0 8px;
@@ -126,22 +126,22 @@
     white-space: nowrap;
   }
 
-  :root[ffx-view="menu"] .ffx-set-title {
+  :root[mui-view="menu"] .mui-set-title {
     font-size: 26px;
   }
 
   /* ---- menu view: the list of categories ------------------------------------------------------- */
 
-  :root[ffx-view="menu"] #ffx-set-menu {
+  :root[mui-view="menu"] #mui-set-menu {
     display: block;
   }
 
-  :root[ffx-view="menu"] #mainPrefPane,
-  :root[ffx-view="pane"]:not([ffx-searching]) #search-container {
+  :root[mui-view="menu"] #mainPrefPane,
+  :root[mui-view="pane"]:not([mui-searching]) #search-container {
     display: none !important;
   }
 
-  .ffx-set-group {
+  .mui-set-group {
     margin: 0 0 16px;
     border-radius: 14px;
     background: var(--background-color-box, color-mix(in srgb, currentColor 6%, transparent));
@@ -149,14 +149,14 @@
     overflow: clip;
   }
 
-  .ffx-set-heading {
+  .mui-set-heading {
     padding: 14px 16px 6px;
     font-size: 13px;
     font-weight: 600;
     opacity: 0.7;
   }
 
-  .ffx-set-row {
+  .mui-set-row {
     appearance: none;
     display: flex;
     align-items: center;
@@ -175,15 +175,15 @@
     text-align: start;
   }
 
-  .ffx-set-row + .ffx-set-row {
+  .mui-set-row + .mui-set-row {
     box-shadow: inset 0 1px 0 color-mix(in srgb, currentColor 8%, transparent);
   }
 
-  .ffx-set-row:active {
+  .mui-set-row:active {
     background: color-mix(in srgb, currentColor 9%, transparent);
   }
 
-  .ffx-set-icon {
+  .mui-set-icon {
     flex: none;
     width: 20px;
     height: 20px;
@@ -192,12 +192,12 @@
     stroke: currentColor;
   }
 
-  .ffx-set-label {
+  .mui-set-label {
     flex: 1;
     min-width: 0;
   }
 
-  .ffx-set-chevron {
+  .mui-set-chevron {
     flex: none;
     width: 16px;
     height: 16px;
@@ -207,11 +207,11 @@
     opacity: 0.5;
   }
 
-  .ffx-set-chevron:dir(rtl) {
+  .mui-set-chevron:dir(rtl) {
     transform: scaleX(-1);
   }
 
-  .ffx-set-toggle {
+  .mui-set-toggle {
     appearance: none;
     flex: none;
     position: relative;
@@ -223,7 +223,7 @@
     transition: background-color 150ms;
   }
 
-  .ffx-set-toggle::after {
+  .mui-set-toggle::after {
     content: "";
     position: absolute;
     top: 3px;
@@ -236,32 +236,32 @@
     transition: transform 150ms;
   }
 
-  .ffx-set-toggle:checked {
+  .mui-set-toggle:checked {
     background: var(--color-accent-primary, AccentColor);
   }
 
-  .ffx-set-toggle:checked::after {
+  .mui-set-toggle:checked::after {
     transform: translateX(20px);
   }
 
   /* ---- pane view: Firefox's panes, full width ---------------------------------------------------- */
 
-  :root[ffx-settings] setting-pane,
-  :root[ffx-settings] setting-pane > section,
-  :root[ffx-settings] setting-group,
-  :root[ffx-settings] groupbox {
+  :root[mui-settings] setting-pane,
+  :root[mui-settings] setting-pane > section,
+  :root[mui-settings] setting-group,
+  :root[mui-settings] groupbox {
     box-sizing: border-box;
     min-width: 0 !important;
     max-width: 100% !important;
   }
 
   /* the bar already names the pane */
-  :root[ffx-view="pane"]:not([ffx-searching]) setting-pane > section > moz-page-header:not([backbutton], [back-button]) {
+  :root[mui-view="pane"]:not([mui-searching]) setting-pane > section > moz-page-header:not([backbutton], [back-button]) {
     display: none;
   }
 
   /* search results: the bar has the title and the way back (the tooltips stay) */
-  :root[ffx-settings] :is(#search-results-back-button, #search-query-header) {
+  :root[mui-settings] :is(#search-results-back-button, #search-query-header) {
     display: none !important;
   }
 
@@ -270,7 +270,7 @@
    * windows (a phone shows one window; the tabs tray lists the tabs of the current one), keyboard
    * navigation, tab groups and picture-in-picture (no such UI in the shell). Hidden here only: the
    * prefs stay what they are, and the shell ignores the sidebar on a phone (chrome.css). */
-  :root[ffx-settings] :is(
+  :root[mui-settings] :is(
     setting-group[groupid="browserLayout"],
     setting-group[groupid="keyboardShortcuts"],
     #setting-control-linkTargeting,
@@ -289,12 +289,12 @@
     display: none !important;
   }
 
-  :root[ffx-settings] :is(menulist, select, input:not([type="checkbox"], [type="radio"]), button) {
+  :root[mui-settings] :is(menulist, select, input:not([type="checkbox"], [type="radio"]), button) {
     min-height: 44px;
     max-width: 100%;
   }
 
-  :root[ffx-settings] :is(hbox, .indent, description, label) {
+  :root[mui-settings] :is(hbox, .indent, description, label) {
     min-width: 0;
   }
 
@@ -302,7 +302,7 @@
 
   /* The overlay is a XUL vbox with pack="center" (xul.css, !important): an auto top margin
    * still wins over centring and puts the box at the bottom. */
-  :root[ffx-settings] .dialogBox {
+  :root[mui-settings] .dialogBox {
     box-sizing: border-box;
     width: 100vw !important;
     min-width: 0 !important;
@@ -313,7 +313,7 @@
     border-bottom: 0 !important;
   }
 
-  :root[ffx-settings] .dialogFrame {
+  :root[mui-settings] .dialogFrame {
     width: auto !important;
     min-width: 0 !important;
     max-width: 100% !important;
@@ -321,8 +321,8 @@
   }
 
   /* resizing a dialog is a desktop thing */
-  :root[ffx-settings] .dialogBox > .dialogResizer,
-  :root[ffx-settings] .dialogBox[resizable="true"] {
+  :root[mui-settings] .dialogBox > .dialogResizer,
+  :root[mui-settings] .dialogBox[resizable="true"] {
     resize: none !important;
   }
 }

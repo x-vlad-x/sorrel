@@ -10,9 +10,9 @@
 //   extensions  toolbar buttons of the installed extensions
 // Every entry calls the same command the desktop UI uses.
 
-import { el, icon, iconButton } from "chrome://furifox-mobile/content/modules/Dom.sys.mjs";
-import { S } from "chrome://furifox-mobile/content/modules/Strings.sys.mjs";
-import { UA_FIREFOX_DESKTOP } from "chrome://furifox-mobile/content/modules/UserAgent.sys.mjs";
+import { el, icon, iconButton } from "chrome://mobile-ui/content/modules/Dom.sys.mjs";
+import { S } from "chrome://mobile-ui/content/modules/Strings.sys.mjs";
+import { UA_FIREFOX_DESKTOP } from "chrome://mobile-ui/content/modules/UserAgent.sys.mjs";
 
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, {
@@ -29,9 +29,9 @@ export class MenuSheet {
     this.name = "menu";
     this.view = "main";
     const { doc } = this;
-    this.body = el(doc, "div", { class: "ffx-sheet-body" });
-    this.handle = el(doc, "div", { class: "ffx-sheet-handle" });
-    this.root = el(doc, "div", { id: "ffx-menu-sheet", class: "ffx-sheet", hidden: true, role: "menu" }, [
+    this.body = el(doc, "div", { class: "mui-sheet-body" });
+    this.handle = el(doc, "div", { class: "mui-sheet-handle" });
+    this.root = el(doc, "div", { id: "mui-menu-sheet", class: "mui-sheet", hidden: true, role: "menu" }, [
       this.handle,
       this.body,
     ]);
@@ -69,15 +69,15 @@ export class MenuSheet {
 
   item(iconName, label, run, { trailing = null, keepOpen = false, disabled = false, checked = null } = {}) {
     const { doc } = this;
-    const children = [icon(doc, iconName), el(doc, "span", { class: "ffx-item-label", text: label })];
+    const children = [icon(doc, iconName), el(doc, "span", { class: "mui-item-label", text: label })];
     if (checked !== null) {
-      children.push(el(doc, "span", { class: "ffx-switch", "aria-hidden": "true", checked: checked ? true : false }));
+      children.push(el(doc, "span", { class: "mui-switch", "aria-hidden": "true", checked: checked ? true : false }));
     }
     if (trailing) {
       children.push(trailing);
     }
     return el(doc, "button", {
-      class: "ffx-item",
+      class: "mui-item",
       role: checked === null ? "menuitem" : "menuitemcheckbox",
       "aria-checked": checked === null ? null : String(checked),
       disabled,
@@ -88,7 +88,7 @@ export class MenuSheet {
         try {
           run();
         } catch (e) {
-          console.error("Furifox menu:", e);
+          console.error("Mobile UI menu:", e);
         }
       },
     }, children);
@@ -99,14 +99,14 @@ export class MenuSheet {
   }
 
   separator() {
-    return el(this.doc, "div", { class: "ffx-sep", role: "separator" });
+    return el(this.doc, "div", { class: "mui-sep", role: "separator" });
   }
 
   header(title) {
     const { doc } = this;
-    return el(doc, "div", { class: "ffx-sheet-header" }, [
+    return el(doc, "div", { class: "mui-sheet-header" }, [
       iconButton(doc, "back", S("back"), () => this.open("main")),
-      el(doc, "span", { class: "ffx-sheet-title", text: title }),
+      el(doc, "span", { class: "mui-sheet-title", text: title }),
     ]);
   }
 
@@ -129,7 +129,7 @@ export class MenuSheet {
     const star = iconButton(doc, "bookmark", S("bookmarkAdd"), () => this.toggleBookmark(), { disabled: !isWeb && !uri.schemeIs("about") });
     this.star = star;
     this.updateStar();
-    const navRow = el(doc, "div", { class: "ffx-nav-row" }, [
+    const navRow = el(doc, "div", { class: "mui-nav-row" }, [
       iconButton(doc, "back", S("back"), () => this.run(() => shell.goBack()), { disabled: !shell.canGoBack }),
       iconButton(doc, "forward", S("forward"), () => this.run(() => shell.goForward()), { disabled: !shell.canGoForward }),
       shell.loading
@@ -165,7 +165,7 @@ export class MenuSheet {
   zoomRow() {
     const { doc, win } = this;
     const zoom = Math.round(win.ZoomManager.getZoomForBrowser(this.browser) * 100);
-    const zoomLabel = el(doc, "span", { class: "ffx-zoom-value", text: `${zoom}%` });
+    const zoomLabel = el(doc, "span", { class: "mui-zoom-value", text: `${zoom}%` });
     const zoomStep = delta => {
       if (delta < 0) {
         win.FullZoom.reduce();
@@ -174,11 +174,11 @@ export class MenuSheet {
       }
       zoomLabel.textContent = `${Math.round(win.ZoomManager.getZoomForBrowser(this.browser) * 100)}%`;
     };
-    return el(doc, "div", { class: "ffx-item ffx-item-static" }, [
+    return el(doc, "div", { class: "mui-item mui-item-static" }, [
       icon(doc, "find"),
-      el(doc, "span", { class: "ffx-item-label", text: S("zoom") }),
+      el(doc, "span", { class: "mui-item-label", text: S("zoom") }),
       iconButton(doc, "minus", "−", () => zoomStep(-1)),
-      el(doc, "button", { class: "ffx-zoom-reset", onclick: () => { win.FullZoom.reset(); zoomLabel.textContent = "100%"; } }, [zoomLabel]),
+      el(doc, "button", { class: "mui-zoom-reset", onclick: () => { win.FullZoom.reset(); zoomLabel.textContent = "100%"; } }, [zoomLabel]),
       iconButton(doc, "plus", "+", () => zoomStep(1)),
     ]);
   }
@@ -201,7 +201,7 @@ export class MenuSheet {
       // no session data for this window
     }
     return [
-      el(this.doc, "div", { class: "ffx-sheet-header" }, [el(this.doc, "span", { class: "ffx-sheet-title", text: S("tabs") })]),
+      el(this.doc, "div", { class: "mui-sheet-header" }, [el(this.doc, "span", { class: "mui-sheet-title", text: S("tabs") })]),
       this.item("new-tab", S("newTab"), () => shell.newTab()),
       this.item("private", S("newPrivateTab"), () => shell.newPrivateTab()),
       this.separator(),
@@ -274,7 +274,7 @@ export class MenuSheet {
         return;
       }
     } catch (e) {
-      console.error("Furifox menu: site panel", e);
+      console.error("Mobile UI menu: site panel", e);
     }
     this.command("View:PageInfo");
   }
@@ -284,9 +284,9 @@ export class MenuSheet {
   extensionsView() {
     const { win, doc } = this;
     const rows = this.shell.extensionActions().map(action =>
-      el(doc, "button", { class: "ffx-item", role: "menuitem", onclick: () => action.run() }, [
-        el(doc, "img", { class: "ffx-item-image", alt: "", src: action.icon }),
-        el(doc, "span", { class: "ffx-item-label", text: action.name }),
+      el(doc, "button", { class: "mui-item", role: "menuitem", onclick: () => action.run() }, [
+        el(doc, "img", { class: "mui-item-image", alt: "", src: action.icon }),
+        el(doc, "span", { class: "mui-item-label", text: action.name }),
       ])
     );
     return [
@@ -308,7 +308,7 @@ export class MenuSheet {
       // not a bookmarkable URL
     }
     if (star === this.star) {
-      star.firstElementChild.className = `ffx-icon ffx-i-${bookmarked ? "bookmarked" : "bookmark"}`;
+      star.firstElementChild.className = `mui-icon mui-i-${bookmarked ? "bookmarked" : "bookmark"}`;
       star.toggleAttribute("checked", bookmarked);
       star.title = bookmarked ? S("bookmarkEdit") : S("bookmarkAdd");
       star._bookmarked = bookmarked;
@@ -333,7 +333,7 @@ export class MenuSheet {
         shell.showToast(S("bookmarkAdded"));
       }
     } catch (e) {
-      console.error("Furifox menu: bookmark", e);
+      console.error("Mobile UI menu: bookmark", e);
     }
     this.updateStar();
   }

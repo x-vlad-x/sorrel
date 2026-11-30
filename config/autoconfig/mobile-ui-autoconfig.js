@@ -1,34 +1,34 @@
-// Furifox mobile UI loader (autoconfig). Installed as /usr/lib/furifox/furifox-mobile-autoconfig.js
-// by the furifox .deb and enabled by defaults/pref/furifox-autoconfig-prefs.js next to it.
+// Sorrel mobile UI loader (autoconfig). Installed as /usr/lib/sorrel/mobile-ui-autoconfig.js
+// by the sorrel .deb and enabled by defaults/pref/mobile-ui-autoconfig-prefs.js next to it.
 //
 // This Source Code Form is subject to the terms of the Mozilla Public
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at http://mozilla.org/MPL/2.0/.
 //
 // Loads ONE of two mobile UIs (D26):
-//  * Furifox's own mobile shell, <application dir>/mobile-ui (repo: mobile-ui/): bottom toolbar,
+//  * Sorrel's own mobile shell, <application dir>/mobile-ui (repo: mobile-ui/): bottom toolbar,
 //    tabs tray, menu sheet, gestures, mobile settings. Default.
 //  * FuriLabs' / postmarketOS' mobile-config-firefox (mcf, MPL-2.0) from its package
 //    (/usr/lib/mobile-config-firefox), unmodified - the UI of the system firefox. Used when the pref
-//    furifox.mobile-ui.legacy-mcf is true or Furifox's shell is missing. Differences to mcf's own
+//    mobile-ui.legacy-mcf is true or Sorrel's shell is missing. Differences to mcf's own
 //    autoconfig: security-relevant defaults that mcf relaxes are re-asserted (timer precision =
 //    Spectre/timing side-channel mitigation; security is never traded for speed).
 // Scripts loaded from chrome:// packages outside omni.ja are kept in the startup cache without any
 // check of the files, so the cache is dropped when the UI files changed (newest mtime differs from
-// the pref furifox.mobile-ui.stamp); mcf does that on every start, which costs start-up time.
-// Without any UI package Furifox has the plain desktop UI.
+// the pref mobile-ui.stamp); mcf does that on every start, which costs start-up time.
+// Without any UI package Sorrel has the plain desktop UI.
 
 const { classes: Cc, interfaces: Ci, utils: Cu } = Components;
 const MCF_DIR = "/usr/lib/mobile-config-firefox";
-const STAMP_PREF = "furifox.mobile-ui.stamp";
-const LEGACY_PREF = "furifox.mobile-ui.legacy-mcf";
+const STAMP_PREF = "mobile-ui.stamp";
+const LEGACY_PREF = "mobile-ui.legacy-mcf";
 
-// Defaults Furifox keeps regardless of mcf (default branch, so user prefs still win).
-const FURIFOX_DEFAULTS = {
+// Defaults Sorrel keeps regardless of mcf (default branch, so user prefs still win).
+const PINNED_DEFAULTS = {
   "privacy.reduceTimerPrecision": true,
   "privacy.reduceTimerPrecision.unconditional": true,
   "privacy.resistFingerprinting.reduceTimerPrecision.jitter": true,
-  // D27: Furifox ships its locales inside omni.ja (multi-locale build). Mozilla's langpacks from
+  // D27: Sorrel ships its locales inside omni.ja (multi-locale build). Mozilla's langpacks from
   // AMO ("Search for more languages…" in Settings, the about:welcome language-mismatch offer)
   // would re-brand the UI to "Firefox"; offer only the bundled locales. Set here because
   // firefox.js (read after $GRE/defaults/pref) sets both to true in release builds.
@@ -66,7 +66,7 @@ function treeStamp(dir) {
 
 function reassertDefaults() {
   const branch = Services.prefs.getDefaultBranch("");
-  for (const [name, value] of Object.entries(FURIFOX_DEFAULTS)) {
+  for (const [name, value] of Object.entries(PINNED_DEFAULTS)) {
     branch.setBoolPref(name, value);
   }
 }
@@ -78,7 +78,7 @@ function uiPackage() {
   const ownManifest = own.clone();
   ownManifest.append("chrome.manifest");
   if (!Services.prefs.getBoolPref(LEGACY_PREF, false) && ownManifest.exists()) {
-    return { dir: own, manifest: ownManifest, boot: "chrome://furifox-mobile/content/boot.sys.mjs" };
+    return { dir: own, manifest: ownManifest, boot: "chrome://mobile-ui/content/boot.sys.mjs" };
   }
   const mcf = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile);
   mcf.initWithPath(MCF_DIR);
@@ -90,11 +90,53 @@ function uiPackage() {
   return null;
 }
 
+// Profiles from the releases published as Furifox keep the shell's switches under the old branch
+// "furifox.mobile-ui.". They are carried over here, in the loader and not in the shell, because
+// uiPackage() reads legacy-mcf before the shell is imported: users who chose mcf never load the
+// shell, so a migration there would silently switch them back. The old names must stay spelled
+// out for that reason. Idempotent: a value is copied only when the new name has no user value of
+// its own, and the old one is cleared, so a second run finds nothing to do. The old stamp is only
+// cleared; an empty new stamp costs one startup-cache invalidation, as after any UI update.
+// Can be removed two releases after the rename (users may skip a version).
+const OLD_BRANCH = "furifox.mobile-ui.";
+const NEW_BRANCH = "mobile-ui.";
+const MIGRATED_PREF = "mobile-ui.migration.prefs-v1";
 
-// Furifox as the PWAsForFirefox (firefoxpwa) runtime (D24, packaging/furifox-pwa-runtime): a web
+function migrateOldPrefs() {
+  const prefs = Services.prefs;
+  if (prefs.getBoolPref(MIGRATED_PREF, false)) {
+    return;
+  }
+  for (const oldName of prefs.getChildList(OLD_BRANCH)) {
+    try {
+      const suffix = oldName.slice(OLD_BRANCH.length);
+      const newName = NEW_BRANCH + suffix;
+      if (suffix !== "stamp" && prefs.prefHasUserValue(oldName) && !prefs.prefHasUserValue(newName)) {
+        switch (prefs.getPrefType(oldName)) {
+          case prefs.PREF_BOOL:
+            prefs.setBoolPref(newName, prefs.getBoolPref(oldName));
+            break;
+          case prefs.PREF_INT:
+            prefs.setIntPref(newName, prefs.getIntPref(oldName));
+            break;
+          case prefs.PREF_STRING:
+            prefs.setStringPref(newName, prefs.getStringPref(oldName));
+            break;
+        }
+      }
+      prefs.clearUserPref(oldName);
+    } catch (e) {
+      // one unreadable pref must not cost the user the others, nor the UI
+      Cu.reportError(`Mobile UI: pref migration of ${oldName}: ${e}`);
+    }
+  }
+  prefs.setBoolPref(MIGRATED_PREF, true);
+}
+
+// Sorrel as the PWAsForFirefox (firefoxpwa) runtime (D24, packaging/sorrel-pwa-runtime): a web
 // app profile carries firefoxpwa's chrome in <profile>/chrome/pwa/; upstream enables it with an
 // autoconfig file (/usr/share/firefoxpwa/userchrome/runtime/_autoconfig.cfg) inside a COPIED
-// Firefox runtime. Furifox's runtime is only symlinks to /usr/lib/furifox (package updates apply to
+// Firefox runtime. Sorrel's runtime is only symlinks to /usr/lib/sorrel (package updates apply to
 // web apps at once), so the GRE's autoconfig is this file and it does what that loader does
 // (register <profile>/chrome/pwa/chrome.manifest, import resource://pwa/boot.sys.mjs and the
 // optional resource://user/boot.sys.mjs) — loadSubScript cannot run the file itself (file: URIs are
@@ -126,12 +168,19 @@ function firefoxpwaManifest() {
   return manifest.exists() && manifest.isFile() && !manifest.isSymlink() ? manifest : null;
 }
 
-// The web app check comes first: Furifox's shell shows a reduced UI in web app windows.
+// The web app check comes first: Sorrel's shell shows a reduced UI in web app windows.
 let webAppManifest = null;
 try {
   webAppManifest = firefoxpwaManifest();
 } catch (e) {
-  Cu.reportError(`Furifox web app runtime: ${e}`);
+  Cu.reportError(`Sorrel web app runtime: ${e}`);
+}
+
+// before uiPackage(), which reads legacy-mcf under its new name
+try {
+  migrateOldPrefs();
+} catch (e) {
+  Cu.reportError(`Mobile UI: pref migration: ${e}`);
 }
 
 try {
@@ -146,11 +195,11 @@ try {
     }
     Components.manager.QueryInterface(Ci.nsIComponentRegistrar).autoRegister(ui.manifest);
     const boot = ChromeUtils.importESModule(ui.boot);
-    // Furifox's shell exports FurifoxMobile; mcf's boot module runs on import.
-    boot.FurifoxMobile?.init({ webApp: !!webAppManifest });
+    // Sorrel's shell exports MobileUI; mcf's boot module runs on import.
+    boot.MobileUI?.init({ webApp: !!webAppManifest });
   }
 } catch (e) {
-  Cu.reportError(`Furifox mobile UI: ${e}`);
+  Cu.reportError(`Mobile UI: ${e}`);
 }
 reassertDefaults();
 
@@ -165,5 +214,5 @@ try {
     }
   }
 } catch (e) {
-  Cu.reportError(`Furifox web app runtime: ${e}`);
+  Cu.reportError(`Sorrel web app runtime: ${e}`);
 }
