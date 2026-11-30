@@ -1,0 +1,37 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Furifox (built from Mozilla Firefox)
+Comment: Furifox is an independent build of Mozilla Firefox for FuriOS / FuriPhone FLX1s and FLX1s+.
+ Firefox and the Firefox logos are trademarks of the Mozilla Foundation. Furifox is not
+ affiliated with or endorsed by Mozilla or FuriLabs. No Mozilla branding is shipped.
+
+Files: *
+Copyright: Mozilla Foundation and contributors
+License: MPL-2.0
+Comment: Firefox source code, including the Furifox patches (patches/firefox/*), which are
+ MPL-2.0 as well. Bundled third-party components keep their own licences, listed in
+ about:license of the application (/usr/lib/furifox/ and omni.ja).
+
+Files: usr/lib/furifox/browser/chrome/icons/* usr/share/icons/hicolor/*
+Copyright: 2026 Furifox project
+License: CC-BY-SA-4.0
+Comment: Furifox logo artwork (original design, not derived from the Firefox logo).
+ Wordmark glyph outlines from Adwaita Sans (SIL Open Font License 1.1).
+
+Files: usr/lib/furifox/furifox-mobile-autoconfig.js usr/lib/furifox/defaults/pref/furifox-autoconfig-prefs.js
+Copyright: 2026 Furifox project
+License: MPL-2.0
+Comment: Loader of the mobile shell (falls back to mobile-config-firefox, a separate package,
+ MPL-2.0, by postmarketOS / FuriLabs, when furifox.mobile-ui.legacy-mcf is set).
+
+Files: usr/lib/furifox/mobile-ui/*
+Copyright: 2026 Furifox project
+ 2022-2025 mobile-config-firefox contributors (modules/UserAgent.sys.mjs: user agent exceptions
+ derived from mobile-config-firefox's UserAgentManager)
+License: MPL-2.0
+Comment: The Furifox mobile shell (bottom toolbar, tabs tray, menu, gestures, phone-sized settings).
+
+License: MPL-2.0
+ On Debian systems the full text is in /usr/share/common-licenses/MPL-2.0.
+
+License: CC-BY-SA-4.0
+ https://creativecommons.org/licenses/by-sa/4.0/legalcode

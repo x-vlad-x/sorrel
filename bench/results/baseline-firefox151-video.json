@@ -1,0 +1,36 @@
+{
+ "url": "https://www.w3schools.com/html/mov_bbb.mp4",
+ "play": {
+  "src": "https://www.w3schools.com/html/mov_bbb.mp4",
+  "videoWidth": 320,
+  "videoHeight": 176,
+  "duration": 10.026666,
+  "readyState": 4,
+  "paused": false
+ },
+ "quality": {
+  "currentTime": 10.026666,
+  "paused": true,
+  "ended": true,
+  "videoWidth": 320,
+  "videoHeight": 176,
+  "currentSrc": "https://www.w3schools.com/html/mov_bbb.mp4",
+  "totalVideoFrames": 250,
+  "droppedVideoFrames": 1,
+  "creationTime": 11653.944074
+ },
+ "elapsed_s": 10.08,
+ "cpu_delta_by_process": {
+  "0": {
+   "type": "parent",
+   "cpu_ns_delta": 0,
+   "cores": 0.0
+  }
+ },
+ "total_cores": 0.0,
+ "procinfo_after": {
+  "pid": 0,
+  "children": [],
+  "error": "[Exception... \"Component returned failure code: 0x80004005 (NS_ERROR_FAILURE) [nsIURI.userPass]\"  nsresult: \"0x80004005 (NS_ERROR_FAILURE)\"  location: \"JS frame :: bench/suites/baseline/marionette_snapshot.py :: <TOP_LEVEL> :: line 133\"  data: no]\nstacktrac"
+ }
+}

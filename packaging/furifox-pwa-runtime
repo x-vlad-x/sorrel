@@ -1,0 +1,88 @@
+#!/bin/bash
+# furifox-pwa-runtime — use Furifox as the runtime of PWAsForFirefox (firefoxpwa) web apps (D24).
+# Installed by the furifox .deb as /usr/lib/furifox/furifox-pwa-runtime. Run as the user. MPL-2.0.
+#
+#   furifox-pwa-runtime status           which runtime the web apps use
+#   furifox-pwa-runtime link             switch the web apps to Furifox
+#   furifox-pwa-runtime unlink           switch back (restores the previous runtime)
+#
+# firefoxpwa keeps ONE runtime for all web apps in $FFPWA_USERDATA/runtime (default
+# ~/.local/share/firefoxpwa/runtime), normally a downloaded Mozilla Firefox. `link` moves that
+# directory aside to runtime.before-furifox (nothing is deleted) and creates a runtime made of
+# symlinks to /usr/lib/furifox, so package updates reach the web apps immediately. Web app
+# profiles, sites and desktop entries are not touched; Furifox's autoconfig loads firefoxpwa's
+# runtime chrome for web app profiles (config/autoconfig/furifox-mobile-autoconfig.js), together
+# with the mobile UI. `unlink` removes the Furifox runtime and moves the previous one back.
+set -euo pipefail
+APP="${FURIFOX_APP_DIR:-/usr/lib/furifox}"
+USERDATA="${FFPWA_USERDATA:-$HOME/.local/share/firefoxpwa}"
+case "$USERDATA" in /?*) ;; *) echo "FFPWA_USERDATA must be an absolute path: $USERDATA" >&2; exit 1;; esac
+RT="$USERDATA/runtime"
+BACKUP="$USERDATA/runtime.before-furifox"
+MARK=.furifox-runtime
+
+is_ours() { [ -d "$RT" ] && [ ! -L "$RT" ] && [ -f "$RT/$MARK" ]; }
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+# A web app runs from the runtime if a process of ours was started from a path below it.
+running() {
+  local p
+  for p in $(pgrep -u "$(id -u)" -x 'firefox|firefox-bin|furifox'); do
+    case "$(tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | head -1)" in "$RT"/*) return 0;; esac
+    case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$RT"/*) return 0;; esac
+  done
+  return 1
+}
+
+case "${1:-status}" in
+status)
+  if is_ours; then
+    echo "web apps use Furifox ($(readlink "$RT/firefox"))"
+  elif exists "$RT"; then
+    echo "web apps use another runtime: $RT ($(sed -n 's/^Version=//p' "$RT/application.ini" 2>/dev/null | head -1))"
+  else
+    echo "no firefoxpwa runtime in $RT"
+  fi
+  if exists "$BACKUP"; then echo "previous runtime kept in $BACKUP"; fi
+  ;;
+link)
+  [ -x "$APP/furifox" ] || { echo "Furifox is not installed in $APP" >&2; exit 1; }
+  if is_ours; then echo "already linked"; exit 0; fi
+  if running; then echo "a web app is running; close all web apps first" >&2; exit 1; fi
+  mkdir -p -- "$USERDATA"
+  NEW="$RT.new.$$"
+  moved=0
+  # On any failure the previous runtime goes back in place.
+  trap 'rm -f -- "$NEW"/* "$NEW/$MARK"; rmdir -- "$NEW" 2>/dev/null; if [ $moved = 1 ] && ! exists "$RT"; then mv -T -- "$BACKUP" "$RT"; fi' EXIT
+  if exists "$RT"; then
+    if exists "$BACKUP"; then echo "$BACKUP exists; remove or restore it first" >&2; exit 1; fi
+    mv -T -- "$RT" "$BACKUP"; moved=1
+  fi
+  mkdir -- "$NEW"
+  # firefoxpwa starts runtime/firefox and reads the version from runtime/application.ini.
+  ln -s -- "$APP/furifox" "$NEW/firefox"
+  ln -s -- "$APP/furifox" "$NEW/firefox-bin"
+  ln -s -- "$APP/application.ini" "$NEW/application.ini"
+  echo "furifox runtime: symlinks to $APP; created by furifox-pwa-runtime link" > "$NEW/$MARK"
+  mv -T -- "$NEW" "$RT"
+  trap - EXIT
+  echo "web apps now use Furifox; undo with: furifox-pwa-runtime unlink"
+  ;;
+unlink)
+  is_ours || { echo "the runtime is not Furifox's; nothing to do" >&2; exit 1; }
+  if running; then echo "a web app is running; close all web apps first" >&2; exit 1; fi
+  # Remove exactly what `link` created and what `firefoxpwa runtime patch` copies in
+  # (_autoconfig.cfg, defaults/pref/autoconfig.js); anything else stays and rmdir fails loudly.
+  rm -f -- "$RT/firefox" "$RT/firefox-bin" "$RT/application.ini" "$RT/_autoconfig.cfg" \
+           "$RT/defaults/pref/autoconfig.js" "$RT/$MARK"
+  rmdir -- "$RT/defaults/pref" "$RT/defaults" 2>/dev/null || true
+  rmdir -- "$RT" || { echo "unexpected files left in $RT; not removed" >&2; exit 1; }
+  if exists "$BACKUP"; then
+    mv -T -- "$BACKUP" "$RT"
+    echo "previous runtime restored"
+  else
+    echo "Furifox runtime removed (there was no previous runtime)"
+  fi
+  ;;
+*)
+  sed -n '4,7p' "$0"; exit 1;;
+esac

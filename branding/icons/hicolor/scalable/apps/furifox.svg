@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Furifox logo - master artwork (128x128, GNOME HIG app-icon grid, baseline y=117).
+  Copyright (c) 2026 Furifox project. Licensed CC BY-SA 4.0 (see branding/LICENSE).
+  Original design. Not derived from, and not to be confused with, the Firefox logo
+  (a trademark of the Mozilla Foundation) or any FuriLabs artwork.
+-->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <!-- Ember fur: single top-to-bottom gradient (curved surface, HIG). -->
+    <linearGradient id="fur" x1="0" y1="16" x2="0" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#ff9d4d"/>
+      <stop offset="1" stop-color="#ef6a1c"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Head silhouette: 7 nodes. Corners are rounded by a same-paint 6px stroke
+       with round joins, so the geometry stays editable. Outer extent 12..116 px,
+       chin touches the HIG baseline (y=117). -->
+  <g id="head">
+    <path id="fur-silhouette" fill="url(#fur)" stroke="url(#fur)" stroke-width="6" stroke-linejoin="round"
+          d="M22 16 L49 39 L79 39 L106 16 L113 66 L64 114 L15 66 Z"/>
+  </g>
+
+  <!-- Ear hollows: deep navy (FuriOS-style cool dark). -->
+  <g id="ears" fill="#1b2a3b">
+    <path d="M29 28 L45 42 L26 50 Z"/>
+    <path d="M99 28 L83 42 L102 50 Z"/>
+  </g>
+
+  <!-- Muzzle mask: warm white, "M" top edge gives the fox cheeks. -->
+  <g id="mask" fill="#fff4e6">
+    <path d="M26 70 L46 64 L64 74 L82 64 L102 70 L64 112 Z"/>
+  </g>
+
+  <!-- Eyes: slanted teal lozenges (speed/tech accent, harmonises with the FuriOS teal accent). -->
+  <g id="eyes" fill="#19b3c4">
+    <rect x="-8" y="-3.5" width="16" height="7" rx="3.5" transform="translate(44 57) rotate(-14)"/>
+    <rect x="-8" y="-3.5" width="16" height="7" rx="3.5" transform="translate(84 57) rotate(14)"/>
+  </g>
+
+  <!-- Nose. -->
+  <g id="nose" fill="#1b2a3b" stroke="#1b2a3b" stroke-width="3" stroke-linejoin="round">
+    <path d="M58 92 L70 92 L64 100 Z"/>
+  </g>
+</svg>

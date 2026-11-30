@@ -1,0 +1,8 @@
+# Furifox DEVELOPMENT build: the release configuration without LTO, for fast incremental
+# compile/link cycles (the release config links libxul with cross-language ThinLTO, minutes per
+# link). Same ISA flags and Rust as release. Separate objdir:
+#   source build/scripts/env.sh
+#   FURIFOX_OBJDIR=$FURIFOX_WORK/obj-aarch64-furifox-dev MOZCONFIG=$FURIFOX_WORK/mozconfig-dev mach build
+# Never package/measure performance from this objdir (release numbers come from the LTO build).
+. "$FURIFOX_ROOT/build/mozconfigs/furifox-aarch64.mozconfig"
+ac_add_options --disable-lto

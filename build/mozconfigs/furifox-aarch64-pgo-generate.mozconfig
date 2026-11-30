@@ -1,0 +1,12 @@
+# Furifox PGO step 1: INSTRUMENTED build (cross-language PGO, C++ + Rust; D23).
+# The release configuration plus --enable-profile-generate=cross; LTO is off (instrumented
+# builds cannot be LTO'd). Separate objdir. Never ship or benchmark this build — it is ~2x
+# slower and writes *.profraw files. Full flow: build/scripts/pgo.sh (generate -> train on the
+# phone -> merge -> profile-use release build).
+#   source build/scripts/env.sh
+#   MOZCONFIG=$FURIFOX_WORK/mozconfig-pgo-generate ./mach build
+unset FURIFOX_PGO_PROFILE_DIR
+FURIFOX_OBJDIR="${FURIFOX_PGOGEN_OBJDIR:-$HOME/furifox-work/obj-aarch64-furifox-pgogen}"
+. "$FURIFOX_ROOT/build/mozconfigs/furifox-aarch64.mozconfig"
+ac_add_options --disable-lto
+ac_add_options --enable-profile-generate=cross

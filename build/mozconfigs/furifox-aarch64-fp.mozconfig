@@ -1,0 +1,8 @@
+# Furifox DIAGNOSTIC build: the release configuration plus frame pointers, so that the Gecko
+# profiler can unwind native stacks on the phone (no perf there: perf_event_paranoid=3). Used to
+# profile the per-frame compositing cost. Not for shipping. Separate objdir:
+#   source build/scripts/env.sh
+#   FURIFOX_OBJDIR=$FURIFOX_WORK/obj-aarch64-furifox-fp \
+#     MOZCONFIG="$FURIFOX_ROOT/build/mozconfigs/furifox-aarch64-fp.mozconfig" mach build
+. "$FURIFOX_ROOT/build/mozconfigs/furifox-aarch64.mozconfig"
+ac_add_options --enable-frame-pointers
