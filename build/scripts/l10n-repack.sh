@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# l10n-repack.sh — multi-locale Furifox package from the finished release objdir (D27). WORKSTATION.
+# l10n-repack.sh — multi-locale Sorrel package from the finished release objdir (D27). WORKSTATION.
 #
 #   build/scripts/l10n-repack.sh [all]      fetch + repack (default)
 #   build/scripts/l10n-repack.sh fetch      only fetch the Firefox l10n strings for this source tree
@@ -10,15 +10,15 @@
 # What `./mach package-multi-locale --locales …` does, without mach and without compiling anything:
 #   1. strings: browser/locales/l10n-changesets.json of the source tree pins ONE revision of the
 #      mozilla-l10n/firefox-l10n git monorepo (all locales); it is shallow-fetched into
-#      $FURIFOX_WORK/l10n/firefox-l10n (public repo, nothing is sent but the git protocol).
+#      $SORREL_WORK/l10n/firefox-l10n (public repo, nothing is sent but the git protocol).
 #   2. `make chrome-<loc>` for every locale (l10n merge + l10n_stage --mode=chrome into dist/bin),
 #      with L10NBASEDIR pointing at that checkout (configure's default is ~/.mozbuild/l10n-central;
 #      overriding it on the make command line avoids a reconfigure and any global state).
 #   3. `make package` with MOZ_CHROME_MULTILOCALE="<locales>" -> res/multilocale.txt + locale
-#      manifest entries for all locales; the result replaces dist/furifox-<ver>.en-US.linux-aarch64.tar.xz
+#      manifest entries for all locales; the result replaces dist/sorrel-<ver>.en-US.linux-aarch64.tar.xz
 #      (the file name keeps "en-US": it is the AB_CD of the build, packaging/build-deb.sh picks it up).
-# Brand: browser/branding/furifox/locales/jar.mn takes brand.ftl/brand.properties from its en-US/
-# directory for every locale (no `%` locale entries), so every locale says "Furifox"; the l10n
+# Brand: browser/branding/sorrel/locales/jar.mn takes brand.ftl/brand.properties from its en-US/
+# directory for every locale (no `%` locale entries), so every locale says "Sorrel"; the l10n
 # repo's browser/branding/official (= "Firefox") is never used. Checked after packaging.
 # The previous en-US-only tarball is copied to <tarball>.bak before the first repack (a marker file
 # <tarball>.l10n records which tarball is ours, so a repack of a repack never overwrites the backup).
@@ -26,14 +26,16 @@
 # run this script again after every release build (docs/BUILDING.md).
 # Safety: aborts if any ELF in dist/bin changed during the run (nothing may be recompiled/relinked).
 # Locale set: config/l10n/locales (one per line; `all` = every locale of l10n-changesets.json built
-# for linux64-aarch64); override with FURIFOX_LOCALES="ru uk …".
+# for linux64-aarch64); override with SORREL_LOCALES="ru uk …".
+# Env (besides env.sh): SORREL_LOCALES, SORREL_L10N (l10n checkout); the old FURIFOX_LOCALES /
+# FURIFOX_L10N names are still read for one release cycle.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # shellcheck source=env.sh
 source "$ROOT/build/scripts/env.sh"
-OBJ="$FURIFOX_OBJDIR"
-L10N="${FURIFOX_L10N:-$FURIFOX_WORK/l10n/firefox-l10n}"
-CHANGESETS="$FURIFOX_SRC/browser/locales/l10n-changesets.json"
+OBJ="$SORREL_OBJDIR"
+L10N="${SORREL_L10N:-${FURIFOX_L10N:-$SORREL_WORK/l10n/firefox-l10n}}"
+CHANGESETS="$SORREL_SRC/browser/locales/l10n-changesets.json"
 L10N_REPO=https://github.com/mozilla-l10n/firefox-l10n.git
 cmd="${1:-all}"
 
@@ -51,7 +53,7 @@ print(revs.pop())' "$CHANGESETS"
 }
 wanted_locales() {
   local spec
-  spec="${FURIFOX_LOCALES:-$(grep -v '^#' "$ROOT/config/l10n/locales" | tr '\n' ' ')}"
+  spec="${SORREL_LOCALES:-${FURIFOX_LOCALES:-$(grep -v '^#' "$ROOT/config/l10n/locales" | tr '\n' ' ')}}"
   if [ "$(echo "$spec" | xargs)" = all ]; then all_locales; return; fi
   local avail=" $(all_locales) " out=()
   for l in $spec; do
@@ -86,7 +88,7 @@ reset_dist() {
   done
 }
 
-elf_state() { (cd "$OBJ/dist/bin" && find . -maxdepth 2 -type f \( -name '*.so' -o -name 'furifox*' -o -name 'plugin-container' \) -printf '%p %s %T@\n' | sort); }
+elf_state() { (cd "$OBJ/dist/bin" && find . -maxdepth 2 -type f \( -name '*.so' -o -name 'sorrel*' -o -name 'plugin-container' \) -printf '%p %s %T@\n' | sort); }
 
 repack() {
   local locales tarball bak marker sum before
@@ -95,7 +97,7 @@ repack() {
   [ -d "$L10N/.git" ] && [ "$(git -C "$L10N" rev-parse HEAD)" = "$(revision)" ] \
     || { echo "l10n checkout missing or not at $(revision): run '$0 fetch'" >&2; exit 1; }
   [ -s "$OBJ/dist/bin/libxul.so" ] || { echo "no finished build in $OBJ" >&2; exit 1; }
-  tarball=$(ls -t "$OBJ"/dist/furifox-*.linux-aarch64.tar.xz | head -1)
+  tarball=$(ls -t "$OBJ"/dist/sorrel-*.linux-aarch64.tar.xz | head -1)
   bak="$tarball.bak"; marker="$tarball.l10n"
   # back up the tarball unless it is the output of an earlier repack (marker holds its sha256)
   sum=$(sha256sum "$tarball" | cut -d' ' -f1)
@@ -104,7 +106,7 @@ repack() {
     echo "backup: $bak ($(du -h "$bak" | cut -f1))"
   fi
   before=$(elf_state)
-  local log="$FURIFOX_WORK/l10n-repack.log"
+  local log="$SORREL_WORK/l10n-repack.log"
   : > "$log"
   echo "repack: $(echo "$locales" | wc -w) locales: $locales"
   reset_dist
@@ -125,14 +127,14 @@ repack() {
   echo "multi-locale: $tarball ($(du -h "$tarball" | cut -f1); en-US backup $(du -h "$bak" | cut -f1))"
 }
 
-# Packaged omni.ja: multilocale.txt lists the locales; brand strings are Furifox in every locale.
+# Packaged omni.ja: multilocale.txt lists the locales; brand strings are Sorrel in every locale.
 verify() {
   local tarball="$1" locales="$2" tmp py
   tmp=$(mktemp -d)
-  tar -xJf "$tarball" -C "$tmp" furifox/omni.ja furifox/browser/omni.ja
+  tar -xJf "$tarball" -C "$tmp" sorrel/omni.ja sorrel/browser/omni.ja
   py=$(make -s -C "$OBJ" echo-variable-PYTHON3)    # the build venv: has mozpack (omni.ja reader)
   # shellcheck disable=SC2086
-  "$py" -I - "$tmp/furifox" $locales <<'EOF' || { rm -rf "$tmp"; exit 1; }
+  "$py" -I - "$tmp/sorrel" $locales <<'EOF' || { rm -rf "$tmp"; exit 1; }
 import sys
 from mozpack.mozjar import JarReader
 app, locales = sys.argv[1], sys.argv[2:]
@@ -146,10 +148,10 @@ bad = []
 for loc in locales + ["en-US"]:
     ftl = browser[f"localization/{loc}/branding/brand.ftl"].read().decode()
     props = browser[f"chrome/{loc}/locale/branding/brand.properties"].read().decode()
-    if "-brand-short-name = Furifox" not in ftl or "brandShortName=Furifox" not in props:
+    if "-brand-short-name = Sorrel" not in ftl or "brandShortName=Sorrel" not in props:
         bad.append(loc)
-assert not bad, f"brand is not Furifox in: {bad}"
-print(f"verify: {len(packaged)} locales in multilocale.txt, brand Furifox in all; "
+assert not bad, f"brand is not Sorrel in: {bad}"
+print(f"verify: {len(packaged)} locales in multilocale.txt, brand Sorrel in all; "
       f"omni.ja {len(gre.entries)} + browser/omni.ja {len(names)} entries")
 EOF
   rm -rf "$tmp"

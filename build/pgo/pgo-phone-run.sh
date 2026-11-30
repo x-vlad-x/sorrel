@@ -1,15 +1,15 @@
 #!/bin/bash
 # pgo-phone-run.sh — run ON THE PHONE (copied by build/scripts/pgo.sh). One PGO training run of the
-# INSTRUMENTED Furifox build in the live Phosh/Wayland session: fresh throw-away profile prepared by
+# INSTRUMENTED Sorrel build in the live Phosh/Wayland session: fresh throw-away profile prepared by
 # pgo_server.py, no Marionette, the corpus page quits the browser itself (Quitter add-on) so every
 # process exits normally and writes its *.profraw.
 #
 # Usage: pgo-phone-run.sh BINARY PROFILE PROFRAW_DIR TIMEOUT_S URL [JARLOG]
 # Prints "EXIT=<code>" (124 = timeout; the browser is then terminated, its data is incomplete).
-# Never touches the user's profiles: PROFILE must be below /tmp/furifox-test/.
+# Never touches the user's profiles: PROFILE must be below /tmp/sorrel-test/.
 set -u
 BIN="$1"; PROFILE="$2"; RAW="$3"; TMO="$4"; URL="$5"; JARLOG="${6:-}"
-case "$PROFILE" in /tmp/furifox-test/*) ;; *) echo "refusing profile outside /tmp/furifox-test: $PROFILE" >&2; exit 2;; esac
+case "$PROFILE" in /tmp/sorrel-test/*) ;; *) echo "refusing profile outside /tmp/sorrel-test: $PROFILE" >&2; exit 2;; esac
 mkdir -p "$RAW"
 
 PHOC=$(pgrep -x phoc | head -1)

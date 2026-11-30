@@ -2,7 +2,7 @@
 /src/
 /obj-*/
 /build/out/
-/build/cache/
+/build/cache
 /build/sysroot/out/
 /build/sysroot/*.tar*
 /dist/

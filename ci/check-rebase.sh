@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# check-rebase.sh — does the Furifox patch series apply to another Firefox tag?
+# check-rebase.sh — does the Sorrel patch series apply to another Firefox tag?
+#
+# Run on the workstation, from anywhere.
 #
 #   ci/check-rebase.sh FIREFOX_TAG [--fetch]
 #     e.g. ci/check-rebase.sh FIREFOX_162_0_RELEASE --fetch
@@ -9,9 +11,13 @@
 # patch and exits with the number of patches that do not apply. A clean result means the real
 # rebase is `build/scripts/apply-patches.sh` on a fresh branch at TAG, then build + tests
 # (tests/smoke/smoke_phone.sh, tests/video/run_scenarios.sh).
+# Env: SORREL_SRC Firefox checkout (default $SORREL_WORK/firefox; the old FURIFOX_SRC is still read
+# for one release cycle).
 set -uo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SRC="${FURIFOX_SRC:-$HOME/furifox-work/firefox}"
+# shellcheck source=../build/scripts/work-dir.sh
+. "$ROOT/build/scripts/work-dir.sh"
+SRC="${SORREL_SRC:-${FURIFOX_SRC:-$SORREL_WORK/firefox}}"
 TAG="${1:?Firefox tag, e.g. FIREFOX_162_0_RELEASE}"
 if [ "${2:-}" = "--fetch" ]; then
   git -C "$SRC" fetch --filter=blob:none origin "refs/tags/$TAG:refs/tags/$TAG" || exit 100

@@ -1,18 +1,27 @@
 #!/usr/bin/env bash
 # apply-patches.sh — apply patches/firefox/series onto a clean Firefox checkout as commits.
 #
+# Run on the workstation, from anywhere.
+#
 #   build/scripts/apply-patches.sh [FIREFOX_CHECKOUT] [BRANCH]
 #
-# Creates BRANCH (default furifox-161) at FURIFOX_BASE (default FIREFOX_161_0_RELEASE) and
+# Environment:
+#   SORREL_SRC   Firefox checkout when FIREFOX_CHECKOUT is not given (default $SORREL_WORK/firefox)
+#   SORREL_BASE  upstream tag to branch from (default FIREFOX_161_0_RELEASE)
+# The old FURIFOX_SRC / FURIFOX_BASE / FURIFOX_WORK names are still read for one release cycle.
+#
+# Creates BRANCH (default sorrel-161) at SORREL_BASE (default FIREFOX_161_0_RELEASE) and
 # `git am`s every patch from the series. Refuses to run on a dirty tree or an existing branch,
 # so it never destroys work. On a conflict git am stops; resolve, `git am --continue`, then
 # re-export with build/scripts/export-patches.sh.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SRC="${1:-${FURIFOX_SRC:-$HOME/furifox-work/firefox}}"
-BRANCH="${2:-furifox-161}"
-BASE="${FURIFOX_BASE:-FIREFOX_161_0_RELEASE}"
+# shellcheck source=work-dir.sh
+. "$ROOT/build/scripts/work-dir.sh"
+SRC="${1:-${SORREL_SRC:-${FURIFOX_SRC:-$SORREL_WORK/firefox}}}"
+BRANCH="${2:-sorrel-161}"
+BASE="${SORREL_BASE:-${FURIFOX_BASE:-FIREFOX_161_0_RELEASE}}"
 SERIES="$ROOT/patches/firefox/series"
 
 [ -z "$(git -C "$SRC" status --porcelain --untracked-files=no)" ] || { echo "$SRC is dirty" >&2; exit 1; }

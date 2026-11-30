@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
 # Extract the Debian forky arm64 sysroot tarball produced by build/sysroot/build-sysroot.sh
-# into the location expected by build/mozconfigs/furifox-aarch64.mozconfig (FURIFOX_SYSROOT).
+# into the location expected by build/mozconfigs/sorrel-aarch64.mozconfig (SORREL_SYSROOT).
+# Run on the workstation, from anywhere.
 #
 # Usage: build/scripts/extract-sysroot.sh [tarball] [destination]
+# Env:   SORREL_SYSROOT default destination (the old FURIFOX_SYSROOT is still read for one cycle)
 set -euo pipefail
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 root="$(cd "$here/../.." && pwd)"
 
 tarball="${1:-$root/build/sysroot/out/sysroot-aarch64-linux-gnu.tar.zst}"
-dest="${2:-${FURIFOX_SYSROOT:-$HOME/.mozbuild/sysroot-aarch64-linux-gnu}}"
+dest="${2:-${SORREL_SYSROOT:-${FURIFOX_SYSROOT:-$HOME/.mozbuild/sysroot-aarch64-linux-gnu}}}"
 
 [ -f "$tarball" ] || { echo "sysroot tarball not found: $tarball (run build/sysroot/build-sysroot.sh)" >&2; exit 1; }
 

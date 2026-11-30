@@ -1,12 +1,12 @@
 # pgo_server.py — run on the WORKSTATION with the Firefox tree's mach python:
-#   (cd $FURIFOX_SRC && ./mach python "$FURIFOX_ROOT/build/pgo/pgo_server.py" PROFILE_DIR)
+#   (cd $SORREL_SRC && ./mach python "$SORREL_ROOT/build/pgo/pgo_server.py" PROFILE_DIR)
 #
 # Cross-PGO training support (D23). Mozilla's build/pgo/profileserver.py serves the training corpus
 # AND runs a local binary; for a cross build the binary runs on the phone. This script does only the
 # first half, with profileserver.py's own definitions (port 8888 corpus + port 8000 Speedometer 3,
-# benchmark-completion hooks), and additionally maps /furifox/ to this directory (Furifox corpus:
-# furifox-corpus.html). It writes a training profile (Mozilla's "profileserver" prefs + Quitter
-# add-on + Furifox additions) to PROFILE_DIR, prints "READY" and serves until stdin closes.
+# benchmark-completion hooks), and additionally maps /sorrel/ to this directory (Sorrel corpus:
+# sorrel-corpus.html). It writes a training profile (Mozilla's "profileserver" prefs + Quitter
+# add-on + Sorrel additions) to PROFILE_DIR, prints "READY" and serves until stdin closes.
 # The phone reaches the servers through `ssh -R` (127.0.0.1:8888/8000 on the phone), see pgo.sh.
 #
 # Only the corpus that ships with the Firefox source is served; nothing is fetched from the internet.
@@ -29,7 +29,7 @@ ps = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(ps)  # only definitions; its main part is guarded by __name__
 
 path_mappings = {k: os.path.join(src, v) for k, v in ps.PATH_MAPPINGS.items()}
-path_mappings["/furifox"] = here
+path_mappings["/sorrel"] = here
 webkit_dir = os.path.join(src, "third_party", "webkit", "PerformanceTests")
 httpd = ps.MozHttpd(
     port=ps.PORT,
@@ -73,7 +73,7 @@ for k, v in prefs.items():
     if isinstance(v, str):
         v = v.format(**interpolation)
     prefs[k] = ps.Preferences.cast(v)
-# Furifox corpus: video documents must start without a click (as in tests/video).
+# Sorrel corpus: video documents must start without a click (as in tests/video).
 prefs["media.autoplay.default"] = 0
 
 locations = ps.ServerLocations()

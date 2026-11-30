@@ -1,5 +1,5 @@
 #!/bin/sh
-# Furifox: create a Debian forky arm64 sysroot for cross-compiling Firefox with
+# Sorrel: create a Debian forky arm64 sysroot for cross-compiling Firefox with
 # Mozilla's clang toolchain (mozconfig: --target=aarch64-linux-gnu --with-sysroot=...).
 #
 # Modeled on mozilla-central taskcluster/scripts/misc/build-sysroot.sh, but:
@@ -7,8 +7,8 @@
 #   * package set = Debian firefox-esr Build-Depends (-dev packages) + Mozilla's base set,
 #   * no CPU emulation needed: mmdebstrap --variant=extract only unpacks .debs.
 #
-# Usage (inside the furifox-sysroot-builder image, see Containerfile):
-#   podman run --rm -v "$PWD/build/sysroot/out:/out:Z" furifox-sysroot-builder [extra-packages...]
+# Usage (inside the sorrel-sysroot-builder image, see Containerfile):
+#   podman run --rm -v "$PWD/build/sysroot/out:/out:Z" sorrel-sysroot-builder [extra-packages...]
 # Env:
 #   ARCH      Debian arch (default arm64)
 #   DIST      Debian suite (default forky)
@@ -53,7 +53,7 @@ base_packages="
   libxt-dev
 "
 
-# Debian firefox-esr 153.x Build-Depends (forky) + furifox extras (VA-API, PipeWire,
+# Debian firefox-esr 153.x Build-Depends (forky) + Sorrel extras (VA-API, PipeWire,
 # Wayland/DRM/GBM for the phone, system codecs). Keep in sync with docs/research/build-environment.md.
 ff_packages="
   libx11-dev

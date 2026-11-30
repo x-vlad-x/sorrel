@@ -1,7 +1,7 @@
-# Furifox — cross build for aarch64 Debian forky (FuriOS 14) from an x86_64 host.
-# Usage: MOZCONFIG=$FURIFOX_ROOT/build/mozconfigs/furifox-aarch64.mozconfig ./mach build
+# Sorrel — cross build for aarch64 Debian forky (FuriOS 14) from an x86_64 host.
+# Usage: MOZCONFIG=$SORREL_ROOT/build/mozconfigs/sorrel-aarch64.mozconfig ./mach build
 # Expected environment is prepared by build/scripts/env.sh (PATH with ~/.cargo/bin,
-# FURIFOX_ROOT, MOZBUILD_STATE_PATH, sysroot location).
+# SORREL_ROOT, MOZBUILD_STATE_PATH, sysroot location).
 #
 # Rationale (D5 in docs/DECISIONS.md): same approach as Mozilla CI linux64-aarch64 —
 # host clang/lld/rust, --target=aarch64-linux-gnu, Debian forky arm64 sysroot built by
@@ -14,18 +14,18 @@
 
 ac_add_options --enable-project=browser
 ac_add_options --target=aarch64-linux-gnu
-ac_add_options --with-sysroot="${FURIFOX_SYSROOT:-$HOME/.mozbuild/sysroot-aarch64-linux-gnu}"
+ac_add_options --with-sysroot="${SORREL_SYSROOT:-$HOME/.mozbuild/sysroot-aarch64-linux-gnu}"
 
 # Toolchains fetched by `./mach bootstrap` into ~/.mozbuild (clang, rust, cbindgen, nasm, node, wasi sysroot)
 ac_add_options --enable-bootstrap=no-update
 
 # Rust is pinned to a release whose LLVM major matches the bootstrapped clang (22.x): required for
-# cross-language LTO (furifox-aarch64-opt.mozconfig; mismatch = lld "Invalid record") and keeps
+# cross-language LTO (sorrel-aarch64-opt.mozconfig; mismatch = lld "Invalid record") and keeps
 # builds reproducible regardless of the host's default rustup toolchain. Install with
 #   rustup toolchain install 1.97 --profile minimal --target aarch64-unknown-linux-gnu
-FURIFOX_RUST_TOOLCHAIN="${FURIFOX_RUST_TOOLCHAIN:-$HOME/.rustup/toolchains/1.97-x86_64-unknown-linux-gnu}"
-export RUSTC="$FURIFOX_RUST_TOOLCHAIN/bin/rustc"
-export CARGO="$FURIFOX_RUST_TOOLCHAIN/bin/cargo"
+SORREL_RUST_TOOLCHAIN="${SORREL_RUST_TOOLCHAIN:-$HOME/.rustup/toolchains/1.97-x86_64-unknown-linux-gnu}"
+export RUSTC="$SORREL_RUST_TOOLCHAIN/bin/rustc"
+export CARGO="$SORREL_RUST_TOOLCHAIN/bin/cargo"
 
 # Phone runs Phosh/Wayland. Keep X11 enabled too so the same package works under XWayland
 # on an external display / future convergence setups (matches Debian's cairo-gtk3-wayland).
@@ -42,22 +42,23 @@ ac_add_options --enable-alsa               # like Debian; cubeb picks PulseAudio
 ac_add_options --with-unsigned-addon-scopes=app,system
 ac_add_options --allow-addon-sideload
 
-# Identity: separate app name / profile dir / app id so Furifox coexists with /usr/bin/firefox.
-# Branding: browser/branding/furifox (generated from branding/ by branding/tools/render-branding.py,
-# carried as patches/firefox/90-branding); also ships the Furifox default prefs (D13).
-ac_add_options --with-branding=browser/branding/furifox
-ac_add_options --with-app-name=furifox
-ac_add_options --with-app-basename=Furifox
+# Identity: separate app name / profile dir / app id so Sorrel coexists with /usr/bin/firefox.
+# The vendor is "Sorrel" too (patch sorrel-build-1), so the profile root is ~/.config/sorrel/sorrel.
+# Branding: browser/branding/sorrel (generated from branding/ by branding/tools/render-branding.py,
+# carried as patches/firefox/90-branding); also ships the Sorrel default prefs (D13).
+ac_add_options --with-branding=browser/branding/sorrel
+ac_add_options --with-app-name=sorrel
+ac_add_options --with-app-basename=Sorrel
 # Wayland app_id / X11 WM_CLASS / remoting name. Without it a non-release update channel gives
-# "furifox-default", which would not match furifox.desktop (Phosh launcher grouping, icon).
-ac_add_options MOZ_APP_REMOTINGNAME=furifox
-ac_add_options --with-distribution-id=org.furifox
+# "sorrel-default", which would not match sorrel.desktop (Phosh launcher grouping, icon).
+ac_add_options MOZ_APP_REMOTINGNAME=sorrel
+ac_add_options --with-distribution-id=sorrel
 
 # Caching
 ac_add_options --with-ccache=sccache
 
-# Build output (space-free path next to the checkout: $HOME/furifox-work/obj-aarch64-furifox; see env.sh)
-mk_add_options MOZ_OBJDIR="${FURIFOX_OBJDIR:-$topsrcdir/../obj-aarch64-furifox}"
+# Build output (space-free path next to the checkout: $HOME/sorrel-work/obj-aarch64-sorrel; see env.sh)
+mk_add_options MOZ_OBJDIR="${SORREL_OBJDIR:-$topsrcdir/../obj-aarch64-sorrel}"
 mk_add_options AUTOCLOBBER=1
 mk_add_options MOZ_PARALLEL_BUILD=28
 
@@ -69,16 +70,16 @@ mk_add_options MOZ_PARALLEL_BUILD=28
 #    ARMv8.2-A with LSE atomics, dot product, FP16, RCpc) — inlines LSE atomics instead of the
 #    outline-atomics helpers. NB: binaries need an ARMv8.2-A CPU.
 #  Speedometer 3.1 +6.4 % (5.49 -> 5.84, n=3), scroll feed CPU -2.6 %, HW video -1.7 %.
-# For quick incremental work use furifox-aarch64-dev.mozconfig (no LTO, separate objdir).
-# PGO (D23): build/scripts/pgo.sh generate|train|use — `use` sets FURIFOX_PGO_PROFILE_DIR to a
+# For quick incremental work use sorrel-aarch64-dev.mozconfig (no LTO, separate objdir).
+# PGO (D23): build/scripts/pgo.sh generate|train|use — `use` sets SORREL_PGO_PROFILE_DIR to a
 # training result (merged.profdata + en-US.log jarlog from the phone).
 ac_add_options --enable-lto=cross
-FURIFOX_ARCH_FLAGS="-march=armv8.2-a+dotprod+fp16+rcpc"
-export CFLAGS="$FURIFOX_ARCH_FLAGS"
-export CXXFLAGS="$FURIFOX_ARCH_FLAGS"
+SORREL_ARCH_FLAGS="-march=armv8.2-a+dotprod+fp16+rcpc"
+export CFLAGS="$SORREL_ARCH_FLAGS"
+export CXXFLAGS="$SORREL_ARCH_FLAGS"
 export RUSTFLAGS="-C target-feature=+v8.2a,+lse,+rcpc,+dotprod,+fp16"
-if [ -n "${FURIFOX_PGO_PROFILE_DIR:-}" ]; then
+if [ -n "${SORREL_PGO_PROFILE_DIR:-}" ]; then
   ac_add_options --enable-profile-use=cross
-  ac_add_options --with-pgo-profile-path="$FURIFOX_PGO_PROFILE_DIR/merged.profdata"
-  ac_add_options --with-pgo-jarlog="$FURIFOX_PGO_PROFILE_DIR/en-US.log"
+  ac_add_options --with-pgo-profile-path="$SORREL_PGO_PROFILE_DIR/merged.profdata"
+  ac_add_options --with-pgo-jarlog="$SORREL_PGO_PROFILE_DIR/en-US.log"
 fi
