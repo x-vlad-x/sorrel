@@ -11,11 +11,12 @@
 #      TIMEOUT (default 1500 s per run), COOL (start a run only below this CPU temp, m°C, default 40000).
 # Output: OUTDIR/summary.tsv: variant run score confidence seconds cpu_temp_end
 set -u
+. "$(dirname "$0")/../../../build/scripts/work-dir.sh"   # SORREL_WORK
 REPEATS="${1:-3}"; OUT="${2:-}"
 shift 2 2>/dev/null || shift $#
 [ "${1:-}" = "--" ] && shift
 [ $# -gt 0 ] || { echo "need NAME=BINARY variants after --" >&2; exit 1; }
-OUT="${OUT:-$HOME/furifox-work/bench-raw/speedometer-$(date +%Y%m%d-%H%M%S)}"
+OUT="${OUT:-$SORREL_WORK/bench-raw/speedometer-$(date +%Y%m%d-%H%M%S)}"
 URL="${URL:-https://browserbench.org/Speedometer3.1/?startAutomatically=true}"
 TIMEOUT="${TIMEOUT:-1500}"
 HERE=$(cd "$(dirname "$0")" && pwd)

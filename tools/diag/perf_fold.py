@@ -110,7 +110,7 @@ def nm_table_local(path):
 own = {}
 for s in samples:
     for addr, sym, dso, off in s[4]:
-        if off is not None and (dso.startswith("/usr/lib/furifox/") or "/furifox-test/" in dso):
+        if off is not None and (dso.startswith("/usr/lib/sorrel/") or "/sorrel-test/" in dso):
             cand = os.path.join(a.distbin, os.path.basename(dso))
             if os.path.exists(cand):
                 own.setdefault(dso, [cand, set()])[1].add(off)

@@ -3,10 +3,10 @@
 
 Usage: profile_native_summary.py PROFILE.json OBJDIR_DIST_BIN [--threads Renderer,WRRenderBackend]
                                  [--libcache DIR] [--top 30]
-Run on the workstation. Our own libraries (libxul.so, furifox, ...) are symbolicated with
+Run on the workstation. Our own libraries (libxul.so, sorrel, ...) are symbolicated with
 llvm-symbolizer from OBJDIR_DIST_BIN (unstripped, same build as on the phone). Other libraries
 (libhybris, Android vendor GL/EGL blobs, libc) are copied from the phone once into --libcache
-(default ~/furifox-work/symcache; proprietary blobs stay outside the repo) and resolved to the
+(default $SORREL_WORK/symcache; proprietary blobs stay outside the repo) and resolved to the
 nearest exported dynamic symbol (llvm-nm -D), i.e. "lib!symbol+off" (approximate for stripped code).
 Samples are weighted by threadCPUDelta, so idle waits do not count.
 """
@@ -16,7 +16,16 @@ ap = argparse.ArgumentParser()
 ap.add_argument("profile")
 ap.add_argument("distbin")
 ap.add_argument("--threads", default="Renderer,WRRenderBackend#0,Compositor,GeckoMain")
-ap.add_argument("--libcache", default=os.path.expanduser("~/furifox-work/symcache"))
+def work_dir():
+    """SORREL_WORK as chosen by build/scripts/work-dir.sh."""
+    env = os.environ.get("SORREL_WORK") or os.environ.get("FURIFOX_WORK")
+    if env:
+        return env
+    new, old = os.path.expanduser("~/sorrel-work"), os.path.expanduser("~/furifox-work")
+    return old if not os.path.isdir(new) and os.path.isdir(old) else new
+
+
+ap.add_argument("--libcache", default=os.path.join(work_dir(), "symcache"))
 ap.add_argument("--top", type=int, default=30)
 ap.add_argument("--host", default="furios")
 ap.add_argument("--paths", default="", help="print the heaviest full stacks whose leaf contains this text")

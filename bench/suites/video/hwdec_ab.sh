@@ -1,33 +1,34 @@
 #!/bin/bash
-# hwdec_ab.sh — run on the WORKSTATION. A/B of Furifox hardware (MtkV4l2) vs software video
+# hwdec_ab.sh — run on the WORKSTATION. A/B of Sorrel hardware (MtkV4l2) vs software video
 # decoding on the phone, same build, same clip, same fresh test profile per run.
 #
 # Usage: hwdec_ab.sh CLIP_URL [REPEATS] [SECONDS] [OUTDIR] [-- NAME=pref=v[,pref=v...] ...]
 #   CLIP_URL  e.g. http://127.0.0.1:8077/test_h264_1080p_10s.mp4 (served on the phone by
-#             `python3 -m http.server 8077 --bind 127.0.0.1` in /tmp/furifox-probe)
+#             `python3 -m http.server 8077 --bind 127.0.0.1` in /tmp/sorrel-probe)
 #   Variants  default: hw=media.mtk-v4l2.enabled=true sw=media.mtk-v4l2.enabled=false; any other
 #             pref set can be compared, e.g. -- pbo=gfx.webrender.pbo-uploads=true imm=gfx.webrender.pbo-uploads=false
-# Env: BIN (phone binary, default ~/furifox-test/furifox/furifox; e.g. /usr/lib/furifox/furifox).
-# Needs: the binary on the phone, ~/furifox-work/venv-bench (marionette-driver).
+# Env: BIN (phone binary, default ~/sorrel-test/sorrel/sorrel; e.g. /usr/lib/sorrel/sorrel).
+# Needs: the binary on the phone, $SORREL_WORK/venv-bench (marionette-driver).
 # For each repeat and variant: start a clean instance with the prefs set in user.js, play the
 # clip via Marionette (video document, muted autoplay), sample CPU of the whole process tree on
 # the phone with idle_cpu.sh over the playback window, record dropped frames, then restart.
 set -u
+. "$(dirname "$0")/../../../build/scripts/work-dir.sh"   # SORREL_WORK
 URL="${1:?clip url}"
 REPEATS="${2:-3}"
 SECS="${3:-8}"
-OUT="${4:-$HOME/furifox-work/bench-raw/hwdec-ab-$(date +%Y%m%d-%H%M%S)}"
+OUT="${4:-$SORREL_WORK/bench-raw/hwdec-ab-$(date +%Y%m%d-%H%M%S)}"
 shift $(( $# < 4 ? $# : 4 ))
 [ "${1:-}" = "--" ] && shift
 VARIANTS=("$@")
 [ ${#VARIANTS[@]} -gt 0 ] || VARIANTS=(hw=media.mtk-v4l2.enabled=true sw=media.mtk-v4l2.enabled=false)
-BIN="${BIN:-~/furifox-test/furifox/furifox}"
+BIN="${BIN:-~/sorrel-test/sorrel/sorrel}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 BASE="$HERE/../baseline"
-PY="$HOME/furifox-work/venv-bench/bin/python"
+PY="$SORREL_WORK/venv-bench/bin/python"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=15 furios"
 mkdir -p "$OUT"
-scp -q -o BatchMode=yes "$BASE/launch_test_profile.sh" "$BASE/idle_cpu.sh" "$BASE/procinfo_phone.sh" furios:~/furifox-test/
+scp -q -o BatchMode=yes "$BASE/launch_test_profile.sh" "$BASE/idle_cpu.sh" "$BASE/procinfo_phone.sh" furios:~/sorrel-test/
 
 userjs() {  # "pref=v,pref=v" -> user.js lines (numbers/true/false as is, else quoted)
   python3 -I -c '
@@ -40,13 +41,13 @@ for kv in filter(None, sys.argv[1].split(",")):
 }
 
 start_instance() {  # $1 = "pref=v,..." for user.js
-  userjs "$1" | $SSH "for p in \$(pgrep -x 'firefox|furifox'); do grep -qa /tmp/furifox-test/profile /proc/\$p/cmdline && kill -KILL \$p; done; sleep 1; rm -rf /tmp/furifox-test/profile /tmp/furifox-test/moz.log*;
-        mkdir -p /tmp/furifox-test/profile;
-        cat > /tmp/furifox-test/profile/user.js;
-        MOZ_LOG_MODULES='sync,MtkV4l2:4' setsid nohup ~/furifox-test/launch_test_profile.sh $BIN \
-          /tmp/furifox-test/profile /tmp/furifox-test 2828 about:blank > /tmp/furifox-test/launch.out 2>&1 < /dev/null &
+  userjs "$1" | $SSH "for p in \$(pgrep -x 'firefox|sorrel'); do grep -qa /tmp/sorrel-test/profile /proc/\$p/cmdline && kill -KILL \$p; done; sleep 1; rm -rf /tmp/sorrel-test/profile /tmp/sorrel-test/moz.log*;
+        mkdir -p /tmp/sorrel-test/profile;
+        cat > /tmp/sorrel-test/profile/user.js;
+        MOZ_LOG_MODULES='sync,MtkV4l2:4' setsid nohup ~/sorrel-test/launch_test_profile.sh $BIN \
+          /tmp/sorrel-test/profile /tmp/sorrel-test 2828 about:blank > /tmp/sorrel-test/launch.out 2>&1 < /dev/null &
         for i in \$(seq 45); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done
-        sleep 3; cat /tmp/furifox-test/launch.out"
+        sleep 3; cat /tmp/sorrel-test/launch.out"
 }
 
 summary="$OUT/summary.tsv"
@@ -60,7 +61,7 @@ for run in $(seq 1 "$REPEATS"); do
       TUN=$!
       sleep 2
       # CPU window: starts 3 s after navigation (decoder warmed up), lasts SECS-4 s
-      $SSH "sleep 3; bash ~/furifox-test/idle_cpu.sh $((SECS - 4)) /tmp/furifox-test" > "$OUT/$mode-$run-cpu.txt" 2>&1 &
+      $SSH "sleep 3; bash ~/sorrel-test/idle_cpu.sh $((SECS - 4)) /tmp/sorrel-test" > "$OUT/$mode-$run-cpu.txt" 2>&1 &
       CPU=$!
       "$PY" -I "$BASE/marionette_snapshot.py" --port 12828 --out "$OUT" --prefix "$mode-$run" video "$URL" --seconds "$SECS" \
         > "$OUT/$mode-$run-video.txt" 2>&1
@@ -70,7 +71,7 @@ for run in $(seq 1 "$REPEATS"); do
       [ $rc -eq 0 ] && [ -s "$OUT/$mode-$run-video.json" ] && break
       echo "attempt $attempt of $mode-$run failed (rc=$rc), retrying" >&2
     done
-    hwlog=$($SSH "cat /tmp/furifox-test/moz.log* 2>/dev/null | grep -ac 'MtkV4l2VideoDecoder.*init'")
+    hwlog=$($SSH "cat /tmp/sorrel-test/moz.log* 2>/dev/null | grep -ac 'MtkV4l2VideoDecoder.*init'")
     "$PY" -I - "$OUT" "$mode" "$run" "$hwlog" >> "$summary" <<'EOF'
 import json, os, re, sys
 out, mode, run, hwlog = sys.argv[1:5]
@@ -96,6 +97,6 @@ print("\t".join(map(str, [mode, run, total, round(per.get("parent", 0), 3), roun
 EOF
   done
 done
-$SSH "for p in \$(pgrep -x 'firefox|furifox'); do grep -qa /tmp/furifox-test/profile /proc/\$p/cmdline && kill -KILL \$p; done" || true
+$SSH "for p in \$(pgrep -x 'firefox|sorrel'); do grep -qa /tmp/sorrel-test/profile /proc/\$p/cmdline && kill -KILL \$p; done" || true
 column -t "$summary"
 echo "raw: $OUT"

@@ -1,6 +1,6 @@
 #!/bin/bash
 # run-decode-smoke.sh -- short real-decode smoke tests of the MediaTek V4L2 stateful decoder
-# (Furifox project, v1 2026-11-28). Run ON THE PHONE from a directory holding the test clips and
+# (Sorrel project, v1 2026-11-28). Run ON THE PHONE from a directory holding the test clips and
 # the v4l2_hide_nodes.so shim (see v4l2_hide_nodes.c). Each decode is capped at 20 s with SIGKILL,
 # decodes to a null sink (nothing is displayed, nothing is written except *.log here).
 #

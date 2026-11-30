@@ -1,12 +1,12 @@
 #!/bin/bash
-# launch_test_profile.sh — run ON THE PHONE. Launches a Firefox/Furifox binary with a
+# launch_test_profile.sh — run ON THE PHONE. Launches a Firefox/Sorrel binary with a
 # throwaway profile inside the user's live Phosh/Wayland session environment, with
 # Marionette enabled, and prints "<pid> <seconds-until-marionette-port-open>".
 #
 # Usage: launch_test_profile.sh [BINARY] [PROFILE_DIR] [BASE_DIR] [PORT] [URL]
-#   BINARY      default /usr/lib/firefox/firefox   (Furifox: e.g. /opt/furifox/furifox)
-#   PROFILE_DIR default /tmp/furifox-baseline/profile
-#   BASE_DIR    default /tmp/furifox-baseline       (logs: stdout.log, moz.log)
+#   BINARY      default /usr/lib/firefox/firefox   (Sorrel: e.g. /usr/lib/sorrel/sorrel)
+#   PROFILE_DIR default /tmp/sorrel-baseline/profile
+#   BASE_DIR    default /tmp/sorrel-baseline       (logs: stdout.log, moz.log)
 #   PORT        default 2828                        (Marionette)
 #   URL         default about:blank
 # Env overrides: MOZ_LOG_MODULES (default "PlatformDecoderModule:3"), EXTRA_ARGS.
@@ -15,8 +15,8 @@
 # start if a firefox process is already running that does NOT belong to BASE_DIR.
 set -u
 BINARY="${1:-/usr/lib/firefox/firefox}"
-PROFILE="${2:-/tmp/furifox-baseline/profile}"
-BASE="${3:-/tmp/furifox-baseline}"
+PROFILE="${2:-/tmp/sorrel-baseline/profile}"
+BASE="${3:-/tmp/sorrel-baseline}"
 PORT="${4:-2828}"
 URL="${5:-about:blank}"
 MOZ_LOG_MODULES="${MOZ_LOG_MODULES:-PlatformDecoderModule:3}"
@@ -24,10 +24,10 @@ EXTRA_ARGS="${EXTRA_ARGS:-}"
 
 mkdir -p "$PROFILE" "$BASE"
 
-# Refuse if some other firefox/furifox (user profile / PWA runtime) is running: Marionette could
+# Refuse if some other firefox/sorrel (user profile / PWA runtime) is running: Marionette could
 # talk to it, and it would disturb measurements.
-# Includes the installed furifox (process name; its paths contain "furifox" everywhere, hence -x).
-other=$({ pgrep -fa 'firefox'; pgrep -xa 'furifox'; } | sort -u | grep -v "$BASE" | grep -v "$0" | grep -vE 'pgrep|bash -c' || true)
+# Includes the installed sorrel (process name; its paths contain "sorrel" everywhere, hence -x).
+other=$({ pgrep -fa 'firefox'; pgrep -xa 'sorrel'; } | sort -u | grep -v "$BASE" | grep -v "$0" | grep -vE 'pgrep|bash -c' || true)
 if [ -n "$other" ]; then
   echo "REFUSE: another firefox is running:" >&2; echo "$other" >&2; exit 2
 fi
@@ -53,11 +53,11 @@ fi
 # in 161). The old flags are kept for FF151 (baseline); on newer builds they only produce a warning.
 {
   echo "user_pref(\"marionette.port\", $PORT);"
-} > "$PROFILE/user.js.furifox-launcher"
+} > "$PROFILE/user.js.sorrel-launcher"
 if [ -f "$PROFILE/user.js" ] && ! grep -q 'marionette.port' "$PROFILE/user.js"; then
-  cat "$PROFILE/user.js.furifox-launcher" >> "$PROFILE/user.js"
+  cat "$PROFILE/user.js.sorrel-launcher" >> "$PROFILE/user.js"
 elif [ ! -f "$PROFILE/user.js" ]; then
-  cp "$PROFILE/user.js.furifox-launcher" "$PROFILE/user.js"
+  cp "$PROFILE/user.js.sorrel-launcher" "$PROFILE/user.js"
 fi
 
 cd "$BASE" || exit 1

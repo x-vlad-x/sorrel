@@ -1,5 +1,5 @@
 /*
- * eglprobe.c -- read-only EGL / OpenGL ES capability probe (Furifox project, v1 2026-11-28)
+ * eglprobe.c -- read-only EGL / OpenGL ES capability probe (Sorrel project, v1 2026-11-28)
  *
  * Everything is resolved with dlopen()/dlsym(), so no -dev headers or -lEGL/-lGLESv2 are needed:
  *     gcc -O1 -o eglprobe eglprobe.c -ldl

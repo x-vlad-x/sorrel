@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only V4L2 codec capability probe (stdlib only, Python 3.11+, aarch64/64-bit struct layouts).
 
-v4l2probe.py v2 (2026-11-28) -- Furifox project.
+v4l2probe.py v2 (2026-11-28) -- Sorrel project.
 
 What it does (ioctl only, no buffers are allocated, nothing is streamed):
   * VIDIOC_QUERYCAP, VIDIOC_ENUM_FMT on all four buffer types

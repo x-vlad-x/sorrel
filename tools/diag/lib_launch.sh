@@ -1,16 +1,17 @@
-# lib_launch.sh — sourced by tools/diag/*.sh (workstation side). Starts a Furifox/Firefox binary on
-# the phone with a fresh throw-away profile (/tmp/furifox-test/profile, never the user's profiles),
+# lib_launch.sh — sourced by tools/diag/*.sh (workstation side). Starts a Sorrel/Firefox binary on
+# the phone with a fresh throw-away profile (/tmp/sorrel-test/profile, never the user's profiles),
 # waits for Marionette and navigates to a URL (the command-line URL is ignored under Marionette).
 #
 #   launch_page URL SPEC OUTDIR      SPEC = BINARY[?pref=value,...]
 #   marionette CMD [ARGS...]         run bench/suites/baseline/marionette_snapshot.py through a tunnel
 #   stop_browser
 # Prefs always added: media.autoplay.default=0 (video documents start playing without a click).
-# Env: MOZ_LOG_MODULES is forwarded to the phone (log in /tmp/furifox-test/moz.log*).
+# Env: MOZ_LOG_MODULES is forwarded to the phone (log in /tmp/sorrel-test/moz.log*).
 LIB_HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+. "$LIB_HERE/../../build/scripts/work-dir.sh"
 LIB_BASE="$LIB_HERE/../../bench/suites/baseline"
 SSH="ssh -o BatchMode=yes -o ConnectTimeout=15 furios"
-PY="$HOME/furifox-work/venv-bench/bin/python"
+PY="$SORREL_WORK/venv-bench/bin/python"
 MARIONETTE_OUT="${MARIONETTE_OUT:-/tmp}"
 
 _userjs() {
@@ -38,23 +39,23 @@ launch_page() {
   local bin=${spec%%\?*} prefs=""
   [ "$spec" != "$bin" ] && prefs=${spec#*\?}
   mkdir -p "$out"; MARIONETTE_OUT="$out"
-  scp -q -o BatchMode=yes "$LIB_BASE/launch_test_profile.sh" furios:~/furifox-test/
+  scp -q -o BatchMode=yes "$LIB_BASE/launch_test_profile.sh" furios:~/sorrel-test/
   stop_browser
   _userjs "media.autoplay.default=0${prefs:+,$prefs}" | $SSH "
-      rm -rf /tmp/furifox-test/profile; mkdir -p /tmp/furifox-test/profile;
-      cat > /tmp/furifox-test/profile/user.js;
-      ${MOZ_LOG_MODULES:+MOZ_LOG_MODULES='$MOZ_LOG_MODULES'} setsid nohup ~/furifox-test/launch_test_profile.sh $bin /tmp/furifox-test/profile /tmp/furifox-test 2828 about:blank \
-        > /tmp/furifox-test/launch.out 2>&1 < /dev/null &
+      rm -rf /tmp/sorrel-test/profile; mkdir -p /tmp/sorrel-test/profile;
+      cat > /tmp/sorrel-test/profile/user.js;
+      ${MOZ_LOG_MODULES:+MOZ_LOG_MODULES='$MOZ_LOG_MODULES'} setsid nohup ~/sorrel-test/launch_test_profile.sh $bin /tmp/sorrel-test/profile /tmp/sorrel-test 2828 about:blank \
+        > /tmp/sorrel-test/launch.out 2>&1 < /dev/null &
       for i in \$(seq 45); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 3"
   # launch_test_profile.sh refuses when another browser runs; Marionette would then talk to that one.
-  if $SSH "grep -qE 'REFUSE|DIED' /tmp/furifox-test/launch.out"; then
-    echo "launch_page: browser did not start:" >&2; $SSH "cat /tmp/furifox-test/launch.out" >&2
+  if $SSH "grep -qE 'REFUSE|DIED' /tmp/sorrel-test/launch.out"; then
+    echo "launch_page: browser did not start:" >&2; $SSH "cat /tmp/sorrel-test/launch.out" >&2
     return 1
   fi
   marionette pageload "$url" > "$out/pageload.txt" 2>&1
 }
 
-# Stops every firefox/furifox process started on our throw-away profile (also system Firefox runs used
-# for comparison), never the user's own browser (its cmdline has no /tmp/furifox-test/profile).
-KILL_TEST_BROWSERS='for p in $(pgrep -x "firefox|furifox"); do grep -qa -- /tmp/furifox-test/profile /proc/$p/cmdline 2>/dev/null && kill $1 $p; done'
+# Stops every firefox/sorrel process started on our throw-away profile (also system Firefox runs used
+# for comparison), never the user's own browser (its cmdline has no /tmp/sorrel-test/profile).
+KILL_TEST_BROWSERS='for p in $(pgrep -x "firefox|sorrel"); do grep -qa -- /tmp/sorrel-test/profile /proc/$p/cmdline 2>/dev/null && kill $1 $p; done'
 stop_browser() { $SSH "set -- -TERM; $KILL_TEST_BROWSERS; sleep 2; set -- -KILL; $KILL_TEST_BROWSERS" || true; }

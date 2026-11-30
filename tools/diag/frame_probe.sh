@@ -9,12 +9,13 @@
 #   e.g. frame_probe.sh http://127.0.0.1:8077/clips/h264_1080p30_60s.mp4 8
 # Env: SETTLE (default 8).
 set -u
-URL="${1:?url}"; SECS="${2:-8}"; OUT="${3:-}"; SPEC="${4:-/usr/lib/furifox/furifox}"
-OUT="${OUT:-$HOME/furifox-work/bench-raw/frames-$(date +%Y%m%d-%H%M%S)}"
+. "$(dirname "$0")/../../build/scripts/work-dir.sh"   # SORREL_WORK
+URL="${1:?url}"; SECS="${2:-8}"; OUT="${3:-}"; SPEC="${4:-/usr/lib/sorrel/sorrel}"
+OUT="${OUT:-$SORREL_WORK/bench-raw/frames-$(date +%Y%m%d-%H%M%S)}"
 SETTLE="${SETTLE:-8}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/lib_launch.sh"
-launch_page "$URL" "$SPEC?furifox.diag.profile.seconds=$SECS" "$OUT"
+launch_page "$URL" "$SPEC?mobile-ui.diag.profile.seconds=$SECS" "$OUT"
 sleep "$SETTLE"
 marionette chromejs "$HERE/profile_threads.js" > "$OUT/markers.json" 2> "$OUT/marionette.err"
 stop_browser

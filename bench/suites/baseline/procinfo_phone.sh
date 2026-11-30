@@ -6,14 +6,14 @@
 # VmRSS/VmSwap/RssAnon/RssFile/RssShmem (kB), USS (smaps_rollup Private_*), Threads,
 # utime+stime, and prints totals as JSON.
 #
-# Usage: procinfo_phone.sh [MARKER]   MARKER (default /tmp/furifox-baseline) identifies the
-#        main process (cmdline contains MARKER and comm is firefox/furifox).
+# Usage: procinfo_phone.sh [MARKER]   MARKER (default /tmp/sorrel-baseline) identifies the
+#        main process (cmdline contains MARKER and comm is firefox/sorrel).
 set -u
-MARKER="${1:-/tmp/furifox-baseline}"
+MARKER="${1:-/tmp/sorrel-baseline}"
 CLK=$(getconf CLK_TCK)
 main_pid() { for p in /proc/[0-9]*; do
   if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q -- "$MARKER"; then
-    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|furifox*|*-bin) basename "$p";; esac
+    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|sorrel*|*-bin) basename "$p";; esac
   fi; done | sort -n | head -1; }
 descendants() { local p; for p in $(pgrep -P "$1"); do echo "$p"; descendants "$p"; done; }
 MAIN=$(main_pid)

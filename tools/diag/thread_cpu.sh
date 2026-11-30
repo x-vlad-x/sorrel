@@ -4,16 +4,16 @@
 # e.g. Renderer / Compositor / WRRenderBackend / MediaDecoder / GeckoMain in the parent.
 #
 # Usage: thread_cpu.sh [DURATION_S] [MARKER] [TOP]
-#   MARKER  substring of the main process cmdline (default /tmp/furifox-test)
+#   MARKER  substring of the main process cmdline (default /tmp/sorrel-test)
 #   TOP     number of threads to print (default 25)
 # Output: "cores  pid  ptype  tid  thread" sorted by cores, then per-process totals.
 set -u
 export LC_ALL=C   # printf/bc decimal point regardless of the phone locale
-DUR="${1:-10}"; MARKER="${2:-/tmp/furifox-test}"; TOP="${3:-25}"
+DUR="${1:-10}"; MARKER="${2:-/tmp/sorrel-test}"; TOP="${3:-25}"
 CLK=$(getconf CLK_TCK)
 main=$(for p in /proc/[0-9]*; do
   if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q -- "$MARKER"; then
-    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|furifox*|*-bin) basename "$p";; esac
+    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|sorrel*|*-bin) basename "$p";; esac
   fi; done | sort -n | head -1)
 [ -n "$main" ] || { echo "no browser process with $MARKER" >&2; exit 1; }
 desc() { local p; for p in $(pgrep -P "$1"); do echo "$p"; desc "$p"; done; }

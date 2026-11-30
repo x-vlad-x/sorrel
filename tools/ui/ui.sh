@@ -1,6 +1,6 @@
 #!/bin/bash
 # ui.sh — workstation-side driver for mobile UI work on the phone (test instance only: throw-away
-# profile /tmp/furifox-test/profile, never the user's browser or profiles).
+# profile /tmp/sorrel-test/profile, never the user's browser or profiles).
 #
 #   ui.sh sync                     rsync mobile-ui/ + autoconfig into the dev app dir on the phone
 #   ui.sh start [URL] [prefs]      (re)start the dev build with a fresh profile; prefs = a=b,c=d
@@ -12,20 +12,21 @@
 #   ui.sh tapel 'JS'               real tap on the centre of an element; JS is an expression in the
 #                                  browser window's scope (doc = document, win = window, page = the
 #                                  document of the current tab if it is in the parent process), e.g.
-#                                  ui.sh tapel 'doc.getElementById("ffx-menu")'
+#                                  ui.sh tapel 'doc.getElementById("mui-menu")'
 #   ui.sh pos 'JS'                 only print the touch-panel coordinates of that element
 #                                  (ROT=90 when the output is rotated to landscape)
 #   ui.sh stop
-# Env: UI_APP (app dir on the phone, default ~/furifox-test/ui-dev), OUT (default
-#      ~/furifox-work/ui-shots), UI_BIN (binary, default $UI_APP/furifox).
+# Env: UI_APP (app dir on the phone, default ~/sorrel-test/ui-dev), OUT (default
+#      $SORREL_WORK/ui-shots), UI_BIN (binary, default $UI_APP/sorrel).
 set -u
+. "$(dirname "$0")/../../build/scripts/work-dir.sh"   # SORREL_WORK
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$ROOT/tools/diag/lib_launch.sh"
-UI_APP="${UI_APP:-furifox-test/ui-dev}"            # relative to the phone user's home
-UI_BIN="${UI_BIN:-\$HOME/$UI_APP/furifox}"
-OUT="${OUT:-$HOME/furifox-work/ui-shots}"
-CTL=/tmp/furifox-ui-tunnel.sock
+UI_APP="${UI_APP:-sorrel-test/ui-dev}"              # relative to the phone user's home
+UI_BIN="${UI_BIN:-\$HOME/$UI_APP/sorrel}"
+OUT="${OUT:-$SORREL_WORK/ui-shots}"
+CTL=/tmp/sorrel-ui-tunnel.sock
 mkdir -p "$OUT"
 
 tunnel() {
@@ -39,11 +40,11 @@ cmd="${1:-}"; shift || true
 case "$cmd" in
 sync)
   # dev app dir = hardlinked copy of an extracted .deb tree; rsync replaces files (no in-place writes)
-  $SSH "[ -d ~/$UI_APP ] || cp -al ~/furifox-test/deb-pgo/usr/lib/furifox ~/$UI_APP"
+  $SSH "[ -d ~/$UI_APP ] || cp -al ~/sorrel-test/deb-pgo/usr/lib/sorrel ~/$UI_APP"
   rsync -a --delete -e "ssh -o BatchMode=yes" "$ROOT/mobile-ui/" "furios:$UI_APP/mobile-ui/"
-  rsync -a -e "ssh -o BatchMode=yes" "$ROOT/config/autoconfig/furifox-mobile-autoconfig.js" "furios:$UI_APP/furifox-mobile-autoconfig.js"
-  rsync -a -e "ssh -o BatchMode=yes" "$ROOT/config/autoconfig/furifox-autoconfig-prefs.js" "furios:$UI_APP/defaults/pref/furifox-autoconfig-prefs.js"
-  rsync -a -e "ssh -o BatchMode=yes" "$HERE/touch.py" "furios:furifox-test/touch.py"
+  rsync -a -e "ssh -o BatchMode=yes" "$ROOT/config/autoconfig/mobile-ui-autoconfig.js" "furios:$UI_APP/mobile-ui-autoconfig.js"
+  rsync -a -e "ssh -o BatchMode=yes" "$ROOT/config/autoconfig/mobile-ui-autoconfig-prefs.js" "furios:$UI_APP/defaults/pref/mobile-ui-autoconfig-prefs.js"
+  rsync -a -e "ssh -o BatchMode=yes" "$HERE/touch.py" "furios:sorrel-test/touch.py"
   ;;
 start)
   url="${1:-about:blank}"; prefs="${2:-}"
@@ -54,9 +55,9 @@ restart)
   url="${1:-about:blank}"
   ssh -S "$CTL" -O exit furios 2>/dev/null
   stop_browser
-  $SSH "setsid nohup ~/furifox-test/launch_test_profile.sh $UI_BIN /tmp/furifox-test/profile /tmp/furifox-test 2828 about:blank \
-        > /tmp/furifox-test/launch.out 2>&1 < /dev/null &
-      for i in \$(seq 45); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 3; cat /tmp/furifox-test/launch.out"
+  $SSH "setsid nohup ~/sorrel-test/launch_test_profile.sh $UI_BIN /tmp/sorrel-test/profile /tmp/sorrel-test 2828 about:blank \
+        > /tmp/sorrel-test/launch.out 2>&1 < /dev/null &
+      for i in \$(seq 45); do ss -ltn | grep -q 127.0.0.1:2828 && break; sleep 1; done; sleep 3; cat /tmp/sorrel-test/launch.out"
   [ "$url" = about:blank ] || drv nav "$url"
   ;;
 js)   drv js "$1" ;;
@@ -64,10 +65,10 @@ jsf)  drv jsf "$1" ;;
 cjs)  drv cjs "$1" ;;
 nav)  drv nav "$1" ;;
 shot)
-  $SSH "grim /tmp/furifox-test/ui-shot.png" && scp -q -o BatchMode=yes furios:/tmp/furifox-test/ui-shot.png "$OUT/$1.png" && echo "$OUT/$1.png"
+  $SSH "grim /tmp/sorrel-test/ui-shot.png" && scp -q -o BatchMode=yes furios:/tmp/sorrel-test/ui-shot.png "$OUT/$1.png" && echo "$OUT/$1.png"
   ;;
 touch)
-  $SSH "sudo -n python3 ~/furifox-test/touch.py $*"
+  $SSH "sudo -n python3 ~/sorrel-test/touch.py $*"
   ;;
 tapel|pos)
   # window origin on the screen = below the Phosh top bar (TOPBAR device px); device px = CSS px * dpr
@@ -80,7 +81,7 @@ tapel|pos)
        | python3 -c "import json,sys; print(json.load(sys.stdin)['ok'])") || { echo "tapel: element not found: $1" >&2; exit 1; }
   # ROT=90: output rotated with wlr-randr --transform 90; the touch panel stays in portrait
   if [ "${ROT:-0}" = 90 ]; then read -r lx ly <<< "$xy"; xy="$ly $((1600 - lx))"; fi
-  if [ "$cmd" = pos ]; then echo "$xy"; else $SSH "sudo -n python3 ~/furifox-test/touch.py tap $xy"; fi
+  if [ "$cmd" = pos ]; then echo "$xy"; else $SSH "sudo -n python3 ~/sorrel-test/touch.py tap $xy"; fi
   ;;
 stop)
   ssh -S "$CTL" -O exit furios 2>/dev/null

@@ -2,15 +2,16 @@
 # make_clips.sh — run on the WORKSTATION. Generates the long synthetic test clips used by the
 # video suites (hwdec_ab.sh, robustness tests) and copies them to the phone.
 #
-# Usage: make_clips.sh [OUTDIR] [SECONDS]      (defaults: ~/furifox-work/clips, 60)
+# Usage: make_clips.sh [OUTDIR] [SECONDS]      (defaults: $SORREL_WORK/clips, 60)
 # Content: ffmpeg testsrc2 (moving pattern + counter) blended with temporal noise so that the
 # bitrate and motion are closer to real video than a static pattern; a 440 Hz tone as audio
 # (AAC in MP4, Opus in WebM) because A/V sync affects frame dropping. Bitrates roughly match
 # YouTube's recommended upload rates. GOP = 2 s, closed, like streaming encodes.
-# On the phone the clips land in ~/furifox-test/clips and are linked into /tmp/furifox-probe/clips
-# (served by `python3 -m http.server 8077 --bind 127.0.0.1` from /tmp/furifox-probe).
+# On the phone the clips land in ~/sorrel-test/clips and are linked into /tmp/sorrel-probe/clips
+# (served by `python3 -m http.server 8077 --bind 127.0.0.1` from /tmp/sorrel-probe).
 set -euo pipefail
-OUT="${1:-$HOME/furifox-work/clips}"
+. "$(dirname "$0")/../../../build/scripts/work-dir.sh"   # SORREL_WORK
+OUT="${1:-$SORREL_WORK/clips}"
 SECS="${2:-60}"
 mkdir -p "$OUT"
 
@@ -62,6 +63,6 @@ frag fmp4_h264_1080p_10s.mp4 1920x1080
 [ -s "$OUT/scenario/h264_720p30_3s.mp4" ] || SECS=3 enc scenario/h264_720p30_3s.mp4 1280x720 30 \
   "$X264 -b:v 2500k" "$AAC"
 (cd "$OUT/scenario" && sha256sum -- *.mp4 > SHA256SUMS)
-ssh -o BatchMode=yes furios 'mkdir -p ~/furifox-test/clips /tmp/furifox-probe && ln -sfn ~/furifox-test/clips /tmp/furifox-probe/clips'
-rsync -a --info=name "$OUT"/ furios:furifox-test/clips/
-ssh -o BatchMode=yes furios 'cd ~/furifox-test/clips && sha256sum -c --quiet SHA256SUMS && echo phone: clips ok'
+ssh -o BatchMode=yes furios 'mkdir -p ~/sorrel-test/clips /tmp/sorrel-probe && ln -sfn ~/sorrel-test/clips /tmp/sorrel-probe/clips'
+rsync -a --info=name "$OUT"/ furios:sorrel-test/clips/
+ssh -o BatchMode=yes furios 'cd ~/sorrel-test/clips && sha256sum -c --quiet SHA256SUMS && echo phone: clips ok'

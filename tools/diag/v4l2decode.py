@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Minimal V4L2 stateful-decoder client (stdlib only, 64-bit struct layouts) -- Furifox project.
+"""Minimal V4L2 stateful-decoder client (stdlib only, 64-bit struct layouts) -- Sorrel project.
 
 v4l2decode.py v1 (2026-11-28)
 

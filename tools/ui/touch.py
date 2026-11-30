@@ -30,7 +30,7 @@ def device():
             (e.ABS_Y, AbsInfo(0, 0, H - 1, 0, 0, 0)),
         ],
     }
-    ui = UInput(caps, name="furifox-test-touch", input_props=[e.INPUT_PROP_DIRECT])
+    ui = UInput(caps, name="sorrel-test-touch", input_props=[e.INPUT_PROP_DIRECT])
     time.sleep(0.8)  # libinput / phoc pick the device up
     return ui
 

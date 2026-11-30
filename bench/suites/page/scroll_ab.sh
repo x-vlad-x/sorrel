@@ -5,23 +5,24 @@
 # the page's own rAF frame statistics over the same window (scroll_stats.js).
 #
 # Usage: scroll_ab.sh [REPEATS] [SECONDS] [OUTDIR] -- NAME=BINARY[?pref=v,...] ...
-#   e.g. scroll_ab.sh 3 20 "" -- pbo=/usr/lib/furifox/furifox \
-#          imm=/usr/lib/furifox/furifox?gfx.webrender.pbo-uploads=false
+#   e.g. scroll_ab.sh 3 20 "" -- pbo=/usr/lib/sorrel/sorrel \
+#          imm=/usr/lib/sorrel/sorrel?gfx.webrender.pbo-uploads=false
 # Env: URL (default http://127.0.0.1:8077/scroll/index.html), SETTLE (default 6 s after load).
 # Output: OUTDIR/summary.tsv: variant run total_cores parent content other frames fps mean_ms
 #         max_ms over1_5x over3x cpu_temp_end
 set -u
+. "$(dirname "$0")/../../../build/scripts/work-dir.sh"   # SORREL_WORK
 REPEATS="${1:-3}"; SECS="${2:-20}"; OUT="${3:-}"
 shift 3 2>/dev/null || shift $#
 [ "${1:-}" = "--" ] && shift
 [ $# -gt 0 ] || { echo "need NAME=BINARY variants after --" >&2; exit 1; }
-OUT="${OUT:-$HOME/furifox-work/bench-raw/scroll-$(date +%Y%m%d-%H%M%S)}"
+OUT="${OUT:-$SORREL_WORK/bench-raw/scroll-$(date +%Y%m%d-%H%M%S)}"
 URL="${URL:-http://127.0.0.1:8077/scroll/index.html}"
 SETTLE="${SETTLE:-6}"
 HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../../../tools/diag/lib_launch.sh"
 mkdir -p "$OUT"
-scp -q -o BatchMode=yes "$LIB_BASE/idle_cpu.sh" furios:~/furifox-test/
+scp -q -o BatchMode=yes "$LIB_BASE/idle_cpu.sh" furios:~/sorrel-test/
 printf "variant\trun\ttotal_cores\tparent\tcontent\tother\tframes\tfps\tmean_ms\tmax_ms\tover1_5x\tover3x\tcpu_temp_end\n" > "$OUT/summary.tsv"
 for run in $(seq 1 "$REPEATS"); do
   for v in "$@"; do
@@ -29,7 +30,7 @@ for run in $(seq 1 "$REPEATS"); do
     launch_page "$URL" "$spec" "$OUT/$name-$run"
     sleep "$SETTLE"
     marionette contentjs "$HERE/scroll_stats.js" > /dev/null 2>&1      # reset the page counters
-    $SSH "bash ~/furifox-test/idle_cpu.sh $SECS /tmp/furifox-test" > "$OUT/$name-$run-cpu.txt" 2>&1
+    $SSH "bash ~/sorrel-test/idle_cpu.sh $SECS /tmp/sorrel-test" > "$OUT/$name-$run-cpu.txt" 2>&1
     marionette contentjs "$HERE/scroll_stats.js" > "$OUT/$name-$run-stats.json" 2> "$OUT/$name-$run-stats.err"
     python3 -I - "$OUT/$name-$run-cpu.txt" "$OUT/$name-$run-stats.json" "$name" "$run" "$SECS" >> "$OUT/summary.tsv" <<'EOF'
 import json, re, sys

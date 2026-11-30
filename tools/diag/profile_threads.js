@@ -2,11 +2,11 @@
 // `chromejs`. Runs the Gecko profiler for a few seconds on the parent's graphics threads and returns,
 // per thread, the profiler labels with the most samples (inclusive and self). Works without frame
 // pointers / native unwinding: only label frames (AUTO_PROFILER_LABEL, JS) are used. Test profiles only.
-// Settings via prefs (optional): furifox.diag.profile.seconds (default 6), .threads (comma list).
+// Settings via prefs (optional): mobile-ui.diag.profile.seconds (default 6), .threads (comma list).
 return (async () => {
   const P = Services.prefs;
-  const secs = P.getIntPref("furifox.diag.profile.seconds", 6);
-  const threads = P.getStringPref("furifox.diag.profile.threads",
+  const secs = P.getIntPref("mobile-ui.diag.profile.seconds", 6);
+  const threads = P.getStringPref("mobile-ui.diag.profile.threads",
     "GeckoMain,Renderer,RenderBackend,WRRenderBackend,Compositor,SceneBuilder,WRSceneBuilder,Glean").split(",");
   Services.profiler.StartProfiler(1 << 22, 1, ["cpu", "stackwalk"], threads);
   await new Promise((r) => setTimeout(r, secs * 1000));

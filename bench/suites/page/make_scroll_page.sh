@@ -2,7 +2,7 @@
 # make_scroll_page.sh — run on the WORKSTATION. Generates a deterministic, offline "news feed" test page
 # (text, 48 JPEG images of mixed sizes, rounded cards with shadows, sticky header) that scrolls itself at
 # a constant speed with requestAnimationFrame and records frame-interval statistics in
-# window.__scrollStats. Copies it to the phone's test web root: furios:/tmp/furifox-probe/scroll/
+# window.__scrollStats. Copies it to the phone's test web root: furios:/tmp/sorrel-probe/scroll/
 # (tmpfs: re-run after a phone reboot).
 #
 # Usage: make_scroll_page.sh [SPEED_PX_PER_S]   (default 1500; ?speed=N in the URL overrides it)
@@ -42,7 +42,7 @@ header {{ position: sticky; top: 0; background: #234; color: #fff; padding: 12px
 .card {{ background: #fff; margin: 12px; padding: 12px; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,.15); }}
 .card img {{ width: 100%; height: auto; border-radius: 8px; display: block; }}
 h2 {{ font-size: 18px; margin: 4px 0 8px; }}
-</style></head><body><header>Furifox scroll feed</header>
+</style></head><body><header>Sorrel scroll feed</header>
 {''.join(cards)}
 <script>
 // Constant-speed auto scroll (px/s), wraps to the top at the end. Stats: frame intervals from rAF.
@@ -67,6 +67,6 @@ addEventListener("load", () => requestAnimationFrame(tick));
 </script></body></html>"""
 open(path, "w").write(html)
 EOF
-ssh -o BatchMode=yes furios 'mkdir -p /tmp/furifox-probe/scroll'
-tar cf - -C "$W/scroll" . | ssh -o BatchMode=yes furios 'tar xf - -C /tmp/furifox-probe/scroll'
-echo "scroll page: $i images -> furios:/tmp/furifox-probe/scroll/index.html (http://127.0.0.1:8077/scroll/index.html)"
+ssh -o BatchMode=yes furios 'mkdir -p /tmp/sorrel-probe/scroll'
+tar cf - -C "$W/scroll" . | ssh -o BatchMode=yes furios 'tar xf - -C /tmp/sorrel-probe/scroll'
+echo "scroll page: $i images -> furios:/tmp/sorrel-probe/scroll/index.html (http://127.0.0.1:8077/scroll/index.html)"

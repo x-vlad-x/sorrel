@@ -6,18 +6,18 @@
 # of CPU cores used.
 #
 # Usage: idle_cpu.sh [DURATION_S] [MARKER]
-#   MARKER (default /tmp/furifox-baseline) identifies the MAIN process: a process whose
-#   cmdline contains MARKER and whose comm is firefox/furifox (not a shell).
+#   MARKER (default /tmp/sorrel-baseline) identifies the MAIN process: a process whose
+#   cmdline contains MARKER and whose comm is firefox/sorrel (not a shell).
 # Output: per-process deltas (pid, comm, type, ticks, cores) and one summary line
 #   "cores=<x> ticks=<n> dur=<s> procs=<k>", plus thermal/cpufreq/screen state at both ends.
 set -u
 DUR="${1:-30}"
-MARKER="${2:-/tmp/furifox-baseline}"
+MARKER="${2:-/tmp/sorrel-baseline}"
 CLK=$(getconf CLK_TCK)
 
 main_pid() { for p in /proc/[0-9]*; do
   if tr '\0' ' ' < "$p/cmdline" 2>/dev/null | grep -q -- "$MARKER"; then
-    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|furifox*|*-bin) basename "$p";; esac
+    case "$(cat "$p/comm" 2>/dev/null)" in firefox*|sorrel*|*-bin) basename "$p";; esac
   fi; done | sort -n | head -1; }
 descendants() { local p; for p in $(pgrep -P "$1"); do echo "$p"; descendants "$p"; done; }
 tree() { echo "$1"; descendants "$1"; }

@@ -1,4 +1,4 @@
-// Furifox on-device test for the MediaTek V4L2 decoder core that ships inside
+// Sorrel on-device test for the MediaTek V4L2 decoder core that ships inside
 // Firefox (dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp, MPL-2.0).
 //
 // Build on the phone:  tools/diag/mtkvdec-test/build.sh   (g++ -O2, native)
