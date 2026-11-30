@@ -1,52 +1,51 @@
 #!/usr/bin/env python3
-"""Generate the Firefox branding directory for Furifox from the design masters.
+"""Generate the Firefox branding directory for Sorrel from the design masters.
 
-Input : branding/design/furifox-logo-master.svg, furifox-symbolic.svg (CC BY-SA 4.0, ours)
-        Adwaita Sans (SIL OFL 1.1) for the "Furifox" wordmark outlines
-Output: branding/furifox/   -> copied verbatim to <firefox>/browser/branding/furifox
+Input : branding/design/sorrel-icon.svg, sorrel-symbolic.svg, sorrel-wordmark.svg (CC BY-SA 4.0,
+        ours; the wordmark is already outlined from Adwaita Sans, SIL OFL 1.1)
+Output: branding/sorrel/    -> copied verbatim to <firefox>/browser/branding/sorrel
         branding/icons/     -> hicolor PNG/SVG set for packaging (desktop/launcher icons)
 
 Usage:  python3 -I branding/tools/render-branding.py
-Needs:  rsvg-convert (librsvg), Pillow, fontTools. Deterministic: same inputs -> same bytes
+Needs:  rsvg-convert (librsvg), Pillow. Deterministic: same inputs -> same bytes
         (PNG metadata stripped), so regenerating is safe and reviewable.
 """
 import io
 import os
+import re
 import shutil
 import subprocess
 import sys
 
-from fontTools.pens.svgPathPen import SVGPathPen
-from fontTools.pens.transformPen import TransformPen
-from fontTools.ttLib import TTFont
-from fontTools.varLib import instancer
 from PIL import Image
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 DESIGN = os.path.join(ROOT, "branding", "design")
-OUT = os.path.join(ROOT, "branding", "furifox")
+OUT = os.path.join(ROOT, "branding", "sorrel")
 ICONS = os.path.join(ROOT, "branding", "icons")
-MASTER = os.path.join(DESIGN, "furifox-logo-master.svg")
-SYMBOLIC = os.path.join(DESIGN, "furifox-symbolic.svg")
-# Furifox default prefs are appended to the branding's pref/firefox-branding.js. That file is in
+MASTER = os.path.join(DESIGN, "sorrel-icon.svg")
+SYMBOLIC = os.path.join(DESIGN, "sorrel-symbolic.svg")
+WORDMARK = os.path.join(DESIGN, "sorrel-wordmark.svg")
+# Sorrel default prefs are appended to the branding's pref/firefox-branding.js. That file is in
 # the packager's manifest (browser/installer/package-manifest.in lists default-pref files one by
 # one, so an extra file would silently not be packaged) and is read after firefox.js (reverse
 # alphabetical order, modules/libpref/Preferences.cpp), so it overrides Firefox's defaults while
 # user prefs still override it. debugger.js, read last, only holds devtools prefs.
-PREFS = os.path.join(ROOT, "config", "prefs", "furifox.js")
-FONT = "/usr/share/fonts/Adwaita/AdwaitaSans-Regular.ttf"
+PREFS = os.path.join(ROOT, "config", "prefs", "sorrel.js")
 # Upstream Firefox 161 "unofficial" branding: only for files we keep byte-identical (MPL-2.0).
-UNOFFICIAL = os.path.join(os.environ.get("FURIFOX_SRC", os.path.expanduser("~/furifox-work/firefox")),
-                          "browser", "branding", "unofficial")
+_src = os.environ.get("SORREL_SRC") or os.environ.get("FURIFOX_SRC") or os.path.expanduser("~/furifox-work/firefox")
+UNOFFICIAL = os.path.join(_src, "browser", "branding", "unofficial")
 
-NAVY = "#1b2a3b"
+# Palette (docs/BRANDING.md): leaf ink on light backgrounds, GNOME dark for the about dialog.
+INK = "#a3502c"
+DARK = "#241f31"
 MPL = ("# This Source Code Form is subject to the terms of the Mozilla Public\n"
        "# License, v. 2.0. If a copy of the MPL was not distributed with this\n"
        "# file, You can obtain one at http://mozilla.org/MPL/2.0/.\n\n")
 MPL_C = ("/* This Source Code Form is subject to the terms of the Mozilla Public\n"
          " * License, v. 2.0. If a copy of the MPL was not distributed with this\n"
          " * file, You can obtain one at http://mozilla.org/MPL/2.0/. */\n\n")
-ART_HEADER_SVG = ("<!-- Furifox artwork. Copyright (c) 2026 Furifox project, CC BY-SA 4.0 (branding/LICENSE).\n"
+ART_HEADER_SVG = ("<!-- Sorrel artwork. Copyright (c) 2026 Vladislav Shadiuk, CC BY-SA 4.0 (branding/LICENSE).\n"
                   "     Not the Firefox logo; not affiliated with Mozilla or FuriLabs. -->\n")
 
 
@@ -61,27 +60,15 @@ def save_png(img, path):
     img.save(path, format="PNG", optimize=True)  # Pillow writes no timestamps
 
 
-def wordmark_svg(fill, text="Furifox", weight=700):
-    """Outline `text` in Adwaita Sans at `weight` as one SVG path (y down, cap height = top)."""
-    font = TTFont(FONT)
-    if "fvar" in font:
-        font = instancer.instantiateVariableFont(font, {"wght": weight}, inplace=False)
-    gs = font.getGlyphSet()
-    cmap = font.getBestCmap()
-    hmtx = font["hmtx"]
-    upm = font["head"].unitsPerEm
-    ascent = font["OS/2"].sCapHeight or int(upm * 0.7)
-    # lower-case "f" ascenders reach above cap height: use the real ascender for the box
-    top = max(ascent, int(font["hhea"].ascent * 0.78))
-    pen = SVGPathPen(gs)
-    x = 0
-    for ch in text:
-        gname = cmap[ord(ch)]
-        gs[gname].draw(TransformPen(pen, (1, 0, 0, -1, x, top)))
-        x += hmtx[gname][0]
-    height = top + int(upm * 0.02)
-    return (f'{ART_HEADER_SVG}<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {x} {height}"'
-            f' fill="{fill}">\n  <path d="{pen.getCommands()}"/>\n</svg>\n')
+def wordmark_svg(fill):
+    """The outlined master wordmark (lowercase "sorrel") with another fill, e.g. context-fill."""
+    text = open(WORDMARK).read()
+    view = re.search(r'viewBox="([^"]+)"', text).group(1)
+    paths = re.findall(r'<path[^>]* d="([^"]+)"', text)
+    if len(paths) != 1:
+        sys.exit(f"{WORDMARK}: expected one outlined path, found {len(paths)}")
+    return (f'{ART_HEADER_SVG}<svg xmlns="http://www.w3.org/2000/svg" viewBox="{view}"'
+            f' fill="{fill}">\n  <path d="{paths[0]}"/>\n</svg>\n')
 
 
 def main():
@@ -110,14 +97,14 @@ def main():
     with open(os.path.join(OUT, "content", "about-wordmark.svg"), "w") as f:
         f.write(wordmark_svg("context-fill"))
     with open(os.path.join(OUT, "content", "firefox-wordmark.svg"), "w") as f:
-        f.write(wordmark_svg("context-fill light-dark(#1b2a3b, #fbfbfe)"))
+        f.write(wordmark_svg(f"context-fill light-dark({INK}, #f6f5f4)"))
 
     # --- generic PDF document icon: upstream file carries no Mozilla marks (MPL-2.0); keep it
     shutil.copy(os.path.join(UNOFFICIAL, "content", "document_pdf.svg"),
                 os.path.join(OUT, "content", "document_pdf.svg"))
 
     files = {
-        "configure.sh": MPL + "MOZ_APP_DISPLAYNAME=Furifox\nMOZ_MACBUNDLE_ID=furifox\n",
+        "configure.sh": MPL + "MOZ_APP_DISPLAYNAME=Sorrel\nMOZ_MACBUNDLE_ID=sorrel\n",
         "moz.build": MPL + 'DIRS += ["content", "locales"]\n\nDIST_SUBDIR = "browser"\nexport("DIST_SUBDIR")\n\n'
                            'include("../branding-common.mozbuild")\nFirefoxBranding()\n',
         "content/moz.build": MPL + 'JAR_MANIFESTS += ["jar.mn"]\n',
@@ -137,9 +124,9 @@ def main():
             "  content/branding/aboutDialog.css\n",
         "content/aboutDialog.css": MPL_C +
             "@media not ((prefers-contrast) and (prefers-color-scheme: light)) {\n"
-            f"  #aboutDialogContainer {{\n    background-color: {NAVY};\n    color: #fff;\n"
+            f"  #aboutDialogContainer {{\n    background-color: {DARK};\n    color: #fff;\n"
             "    color-scheme: dark;\n  }\n\n"
-            "  #bottomBox {\n    background-color: hsla(212, 37%, 10%, 0.5);\n  }\n}\n\n"
+            "  #bottomBox {\n    background-color: hsla(258, 22%, 8%, 0.5);\n  }\n}\n\n"
             "#rightBox {\n  background-size: auto 44px;\n  margin-inline: 30px;\n  padding-top: 64px;\n}\n\n"
             "#bottomBox {\n  padding: 15px 10px;\n}\n",
         "locales/moz.build": MPL + 'JAR_MANIFESTS += ["jar.mn"]\n',
@@ -148,20 +135,20 @@ def main():
             "@AB_CD@.jar:\n% locale branding @AB_CD@ %locale/branding/\n"
             "  locale/branding/brand.properties (en-US/brand.properties)\n",
         "locales/en-US/brand.ftl": MPL +
-            "## Furifox brand. Furifox is an independent build of Firefox; it must not use\n"
-            "## the Firefox or Mozilla names as its own product or vendor name.\n\n"
-            "-brand-shorter-name = Furifox\n-brand-short-name = Furifox\n"
-            "-brand-shortcut-name = Furifox\n-brand-full-name = Furifox\n"
+            "## Sorrel brand. Sorrel is an independent browser built from the Firefox source\n"
+            "## code; it must not use the Firefox or Mozilla names as its own product or vendor name.\n\n"
+            "-brand-shorter-name = Sorrel\n-brand-short-name = Sorrel\n"
+            "-brand-shortcut-name = Sorrel\n-brand-full-name = Sorrel\n"
             "# This brand name can be used in messages where the product name needs to\n"
             "# remain unchanged across different versions (Nightly, Beta, etc.).\n"
-            "-brand-product-name = Furifox\n-vendor-short-name = Furifox\n"
-            "trademarkInfo = Furifox is an independent build of Mozilla Firefox for FuriOS. "
-            "Firefox and the Firefox logos are trademarks of the Mozilla Foundation. "
-            "Furifox is not affiliated with or endorsed by Mozilla or FuriLabs.\n",
+            "-brand-product-name = Sorrel\n-vendor-short-name = Sorrel\n"
+            "trademarkInfo = Sorrel is an independent web browser for the FuriPhone FLX1s, built from "
+            "the Mozilla Firefox source code. Sorrel is not affiliated with Mozilla or FuriLabs. "
+            "Firefox is a trademark of the Mozilla Foundation.\n",
         "locales/en-US/brand.properties": MPL +
-            "brandShorterName=Furifox\nbrandShortName=Furifox\nbrandFullName=Furifox\n",
+            "brandShorterName=Sorrel\nbrandShortName=Sorrel\nbrandFullName=Sorrel\n",
         "pref/firefox-branding.js": MPL_C +
-            "// Furifox branding prefs. Updates come from the FuriOS package manager\n"
+            "// Sorrel branding prefs. Updates come from the FuriOS package manager\n"
             "// (the updater is disabled at build time), so there are no update URLs.\n"
             'pref("startup.homepage_override_url", "");\n'
             'pref("startup.homepage_welcome_url", "");\n'
@@ -171,19 +158,19 @@ def main():
             "// Number of usages of the web console.\n"
             "// If this is less than 5, then pasting code into the web console is disabled\n"
             'pref("devtools.selfxss.count", 5);\n'
-            "\n// ===== Furifox default prefs: generated from config/prefs/furifox.js =====\n\n"
+            "\n// ===== Sorrel default prefs: generated from config/prefs/sorrel.js =====\n\n"
             + open(PREFS).read(),
     }
     for rel, text in files.items():
         with open(os.path.join(OUT, rel), "w") as f:
             f.write(text)
 
-    # --- packaging icon set (hicolor theme, app id "furifox")
+    # --- packaging icon set (hicolor theme, icon name "sorrel")
     if os.path.isdir(ICONS):
         shutil.rmtree(ICONS)
     for s in (16, 22, 24, 32, 48, 64, 128, 256, 512):
-        save_png(render_svg(MASTER, s), os.path.join(ICONS, "hicolor", f"{s}x{s}", "apps", "furifox.png"))
-    for sub, src, name in (("scalable", MASTER, "furifox.svg"), ("symbolic", SYMBOLIC, "furifox-symbolic.svg")):
+        save_png(render_svg(MASTER, s), os.path.join(ICONS, "hicolor", f"{s}x{s}", "apps", "sorrel.png"))
+    for sub, src, name in (("scalable", MASTER, "sorrel.svg"), ("symbolic", SYMBOLIC, "sorrel-symbolic.svg")):
         os.makedirs(os.path.join(ICONS, "hicolor", sub, "apps"))
         shutil.copy(src, os.path.join(ICONS, "hicolor", sub, "apps", name))
     print("wrote", OUT, "and", ICONS)
