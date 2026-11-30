@@ -20,7 +20,7 @@ ac_add_options --with-sysroot="${SORREL_SYSROOT:-$HOME/.mozbuild/sysroot-aarch64
 ac_add_options --enable-bootstrap=no-update
 
 # Rust is pinned to a release whose LLVM major matches the bootstrapped clang (22.x): required for
-# cross-language LTO (sorrel-aarch64-opt.mozconfig; mismatch = lld "Invalid record") and keeps
+# cross-language LTO (the PGO/LTO release build; mismatch = lld "Invalid record") and keeps
 # builds reproducible regardless of the host's default rustup toolchain. Install with
 #   rustup toolchain install 1.97 --profile minimal --target aarch64-unknown-linux-gnu
 SORREL_RUST_TOOLCHAIN="${SORREL_RUST_TOOLCHAIN:-$HOME/.rustup/toolchains/1.97-x86_64-unknown-linux-gnu}"

@@ -33,7 +33,16 @@ WORDMARK = os.path.join(DESIGN, "sorrel-wordmark.svg")
 # user prefs still override it. debugger.js, read last, only holds devtools prefs.
 PREFS = os.path.join(ROOT, "config", "prefs", "sorrel.js")
 # Upstream Firefox 161 "unofficial" branding: only for files we keep byte-identical (MPL-2.0).
-_src = os.environ.get("SORREL_SRC") or os.environ.get("FURIFOX_SRC") or os.path.expanduser("~/furifox-work/firefox")
+def _work_dir():
+    """SORREL_WORK as chosen by build/scripts/work-dir.sh."""
+    env = os.environ.get("SORREL_WORK") or os.environ.get("FURIFOX_WORK")
+    if env:
+        return env
+    new, old = os.path.expanduser("~/sorrel-work"), os.path.expanduser("~/furifox-work")
+    return old if not os.path.isdir(new) and os.path.isdir(old) else new
+
+
+_src = os.environ.get("SORREL_SRC") or os.environ.get("FURIFOX_SRC") or os.path.join(_work_dir(), "firefox")
 UNOFFICIAL = os.path.join(_src, "browser", "branding", "unofficial")
 
 # Palette (docs/BRANDING.md): leaf ink on light backgrounds, GNOME dark for the about dialog.
