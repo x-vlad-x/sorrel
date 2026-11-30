@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 19:57:47 +0100
-Subject: [PATCH] Bug furifox-furios-1 - Treat GTK toplevels as occluded while
+Subject: [PATCH] Bug sorrel-furios-1 - Treat GTK toplevels as occluded while
  the desktop screen shield is active. r?
 
 Why:
@@ -28,7 +28,7 @@ What:
     rAF/timers throttled), compositor paused; everything resumes when the
     shield goes away. Windows mapped while the shield is up start occluded.
   - Pref widget.gtk.screen-shield-occlusion.enabled, default false (upstream
-    behaviour unchanged); Furifox enables it in its default prefs.
+    behaviour unchanged); Sorrel enables it in its default prefs.
 
 Measured (FLX1s, Phosh, 1080p30 H.264 HW video, panel blanked via
 org.gnome.Mutter.DisplayConfig PowerSaveMode, tests/video/screen_off.sh):
@@ -48,7 +48,7 @@ from time to time).
  5 files changed, 144 insertions(+), 1 deletion(-)
 
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
-index a0df6b9b7ede1213de1b9e1e8ed1d5d9aa166bb0..8bc462c11421b8f8713010de1fd13fc5573453d8 100644
+index c73a83af7c53d7653e75c14e05e0f6868289ad3f..3d4fd2ad683b9b2dd95c0e281a66fd0e74ecafd9 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
 +++ b/modules/libpref/init/StaticPrefList.yaml
 @@ -21316,6 +21316,18 @@

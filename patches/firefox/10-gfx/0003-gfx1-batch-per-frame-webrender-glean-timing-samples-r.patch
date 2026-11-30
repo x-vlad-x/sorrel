@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 18:53:16 +0100
-Subject: [PATCH] Bug furifox-gfx-1 - Batch per-frame WebRender Glean timing
+Subject: [PATCH] Bug sorrel-gfx-1 - Batch per-frame WebRender Glean timing
  samples. r?
 MIME-Version: 1.0
 Content-Type: text/plain; charset=UTF-8
@@ -36,7 +36,7 @@ What:
   127 samples per metric may wait for the metric's next sample and are lost
   if none comes before shutdown.
 
-Measured (Furifox 161 .deb with mcf, n=3, 20 s, whole browser tree / parent,
+Measured (Sorrel 161 .deb with mcf, n=3, 20 s, whole browser tree / parent,
 cores): CSS animation 90 fps 0.665/0.611 -> 0.616/0.563; scroll feed
 1.155/0.888 -> 1.113/0.844 with unchanged frame pacing. Glean testGetValue()
 counts keep tracking the unbatched gfx.composite_time.

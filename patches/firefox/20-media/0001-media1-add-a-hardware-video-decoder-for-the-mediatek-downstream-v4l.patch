@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 13:50:40 +0100
-Subject: [PATCH] Bug furifox-media-1 - Add a hardware video decoder for the
+Subject: [PATCH] Bug sorrel-media-1 - Add a hardware video decoder for the
  MediaTek downstream V4L2 driver (mtk-vcodec-dec). r?
 
 Why: MT6877 (FuriPhone FLX1s) exposes its stateful decoder through a
@@ -30,12 +30,12 @@ was decoded in software (1080p30 H.264: ~0.6-0.8 cores in RDD).
   a parent-chosen heap on a background queue and returns the dma-buf fd.
 * Prefs: media.mtk-v4l2.{enabled,min-pixels,disable-ufo}.
 
-Measured on FLX1s (Furifox bench/suites/video, 20 s windows, n=1 per clip):
+Measured on FLX1s (Sorrel bench/suites/video, 20 s windows, n=1 per clip):
 1080p30 H.264 whole tree 0.86 vs 1.61 cores (RDD 0.09 vs 0.77), 4K30 H.264
 1.09 vs 2.17 cores; frames delivered equal, dropped frames comparable.
 
 Upstream status: not submitted; specific to the MediaTek downstream driver
-ABI and an Android property (see Furifox docs/adr/0003-mtk-v4l2-decoder.md).
+ABI and an Android property (see Sorrel docs/adr/0003-mtk-v4l2-decoder.md).
 Rebase risk: moderate. Small hunks in PDMFactory::CreateRddPDMs,
 RDDProcessManager::LaunchRDDProcess, PRDD.ipdl + RDDChild (one message),
 StaticPrefList.yaml (append after media.hevc.enabled); new files otherwise.
@@ -62,7 +62,7 @@ StaticPrefList.yaml (append after media.hevc.enabled); new files otherwise.
  create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
 
 diff --git a/dom/media/ipc/PRDD.ipdl b/dom/media/ipc/PRDD.ipdl
-index c3f964b280c44b62525f638d28a5d24b02f98a24..ad4ec9bcd8c6831e0a2fa2fe8fa39fc5daacb9e5 100644
+index c3f964b280c44b62525f638d28a5d24b02f98a24..75114780a552c68803db049532b06a11f0ac0af0 100644
 --- a/dom/media/ipc/PRDD.ipdl
 +++ b/dom/media/ipc/PRDD.ipdl
 @@ -122,6 +122,11 @@ child:
@@ -70,7 +70,7 @@ index c3f964b280c44b62525f638d28a5d24b02f98a24..ad4ec9bcd8c6831e0a2fa2fe8fa39fc5
    // https://firefox-source-docs.mozilla.org/toolkit/components/glean/dev/ipc.html
    async FOGData(ByteBuf buf);
 +
-+  // Furifox: dma-buf for the MediaTek V4L2 decoder (MtkV4l2DecoderModule).
++  // Sorrel: dma-buf for the MediaTek V4L2 decoder (MtkV4l2DecoderModule).
 +  // RDD has no access to /dev/ion; the parent validates the size and
 +  // allocates. Returns nothing if refused or unsupported on this machine.
 +  async AllocateMtkIonBuffer(uint64_t size) returns (FileDescriptor? fd);
@@ -133,7 +133,7 @@ index be8fae83b524dc27267d79156063da74296dff3c..8b91727dcefa122690309b9e1cc9c8b9
    mozilla::ipc::IPCResult RecvAccumulateChildHistograms(
        nsTArray<HistogramAccumulation>&& aAccumulations);
 diff --git a/dom/media/ipc/RDDProcessManager.cpp b/dom/media/ipc/RDDProcessManager.cpp
-index f3e4c84a03236604e155aa5d9d47d9699d1aeb8d..6690778b6f767fc41cecaf0114702d5f3b70f1c0 100644
+index f3e4c84a03236604e155aa5d9d47d9699d1aeb8d..e5b003431c4f0ad8b536c5cbeee4823f675f7ac1 100644
 --- a/dom/media/ipc/RDDProcessManager.cpp
 +++ b/dom/media/ipc/RDDProcessManager.cpp
 @@ -19,6 +19,9 @@
@@ -151,7 +151,7 @@ index f3e4c84a03236604e155aa5d9d47d9699d1aeb8d..6690778b6f767fc41cecaf0114702d5f
    ipc::ProcessChild::AddPlatformBuildID(extraArgs);
  
 +#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
-+  // Furifox: configure the MediaTek decoder (no-op elsewhere).
++  // Sorrel: configure the MediaTek decoder (no-op elsewhere).
 +  MtkV4l2DecoderModule::PrepareHardwareInParent();
 +#endif
 +
@@ -159,7 +159,7 @@ index f3e4c84a03236604e155aa5d9d47d9699d1aeb8d..6690778b6f767fc41cecaf0114702d5f
    // wait for the promise to be resolved to acquire the IPDL actor.
    mProcess = new RDDProcessHost(this);
 diff --git a/dom/media/platforms/PDMFactory.cpp b/dom/media/platforms/PDMFactory.cpp
-index e074da3437155fc64dccc7f4d97a047dc2193a61..5a57b836ac0c2e966b0f6903b41e9fd962b2334e 100644
+index e074da3437155fc64dccc7f4d97a047dc2193a61..0d957b3a0bd323d46b151b98753e177ab23219b2 100644
 --- a/dom/media/platforms/PDMFactory.cpp
 +++ b/dom/media/platforms/PDMFactory.cpp
 @@ -55,6 +55,9 @@
@@ -177,7 +177,7 @@ index e074da3437155fc64dccc7f4d97a047dc2193a61..5a57b836ac0c2e966b0f6903b41e9fd9
  
  void PDMFactory::CreateRddPDMs() {
 +#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
-+  // Furifox: MediaTek V4L2 hardware decoder first; it declines anything it
++  // Sorrel: MediaTek V4L2 hardware decoder first; it declines anything it
 +  // cannot handle and fails over to the next PDM on errors.
 +  StartupPDM(MtkV4l2DecoderModule::Create());
 +#endif
@@ -185,14 +185,14 @@ index e074da3437155fc64dccc7f4d97a047dc2193a61..5a57b836ac0c2e966b0f6903b41e9fd9
    if (StaticPrefs::media_wmf_enabled() &&
        StaticPrefs::media_rdd_wmf_enabled()) {
 diff --git a/dom/media/platforms/moz.build b/dom/media/platforms/moz.build
-index c7c5d9e1c22d5ff4a5d86d3c6cfdc645ef5c6912..006a7d75ddf5e1912d899739aac56c25927333f5 100644
+index c7c5d9e1c22d5ff4a5d86d3c6cfdc645ef5c6912..c40f4bdadfa80d03f054ff516e2efaea7f3db922 100644
 --- a/dom/media/platforms/moz.build
 +++ b/dom/media/platforms/moz.build
 @@ -62,6 +62,22 @@ if CONFIG["MOZ_FFMPEG"]:
          "ffmpeg",
      ]
  
-+# Furifox: MediaTek downstream V4L2 decoder (mtk-vcodec-dec, MT6877).
++# Sorrel: MediaTek downstream V4L2 decoder (mtk-vcodec-dec, MT6877).
 +if CONFIG["MOZ_ENABLE_V4L2"] and CONFIG["TARGET_CPU"] == "aarch64":
 +    EXPORTS += [
 +        "mtkv4l2/MtkV4l2Core.h",
@@ -213,7 +213,7 @@ index c7c5d9e1c22d5ff4a5d86d3c6cfdc645ef5c6912..006a7d75ddf5e1912d899739aac56c25
      "agnostic/DAV1DDecoder.h",
 diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
 new file mode 100644
-index 0000000000000000000000000000000000000000..8fb586d93be2481023e424138087410092d13aee
+index 0000000000000000000000000000000000000000..a157691f473bd2b0ef2234fd0abe0385234093b4
 --- /dev/null
 +++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
 @@ -0,0 +1,979 @@
@@ -222,7 +222,7 @@ index 0000000000000000000000000000000000000000..8fb586d93be2481023e4241380874100
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 +
-+// Furifox: MediaTek downstream V4L2 decoder client. See MtkV4l2Core.h.
++// Sorrel: MediaTek downstream V4L2 decoder client. See MtkV4l2Core.h.
 +
 +#include "MtkV4l2Core.h"
 +
@@ -1198,7 +1198,7 @@ index 0000000000000000000000000000000000000000..8fb586d93be2481023e4241380874100
 +}  // namespace mtkv4l2
 diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.h b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..28fa52ccb7e958735f94333b761b4f19274f5828
+index 0000000000000000000000000000000000000000..c921424b7a82a5089dd215f0a2a169fb6fd5cf4a
 --- /dev/null
 +++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
 @@ -0,0 +1,225 @@
@@ -1207,15 +1207,15 @@ index 0000000000000000000000000000000000000000..28fa52ccb7e958735f94333b761b4f19
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 +
-+// Furifox: driver for the MediaTek downstream (Android 4.19 "mtk-vcodec-dec")
++// Sorrel: driver for the MediaTek downstream (Android 4.19 "mtk-vcodec-dec")
 +// stateful V4L2 M2M video decoder, as found on MT6877 (FuriPhone FLX1s).
 +//
 +// This file deliberately has no Gecko dependencies so that the very same code
 +// can be built into a standalone on-device test tool
-+// (furifox tools/diag/mtkvdec-test). The Gecko glue lives in
++// (sorrel tools/diag/mtkvdec-test). The Gecko glue lives in
 +// MtkV4l2VideoDecoder.{h,cpp}.
 +//
-+// Why a dedicated client instead of FFmpeg's v4l2m2m (see furifox
++// Why a dedicated client instead of FFmpeg's v4l2m2m (see sorrel
 +// docs/adr/0002-hw-video-path.md and 0003-mtk-v4l2-decoder.md):
 +//  * the downstream driver hands every buffer to the userspace VCU daemon
 +//    (vpud) as a dma-buf fd, so both queues must use V4L2_MEMORY_DMABUF;
@@ -1232,8 +1232,8 @@ index 0000000000000000000000000000000000000000..28fa52ccb7e958735f94333b761b4f19
 +//    output is a closed format, so it is rejected here and the caller falls
 +//    back to software decoding.
 +
-+#ifndef FURIFOX_MTK_V4L2_CORE_H_
-+#define FURIFOX_MTK_V4L2_CORE_H_
++#ifndef SORREL_MTK_V4L2_CORE_H_
++#define SORREL_MTK_V4L2_CORE_H_
 +
 +#include <stddef.h>
 +#include <stdint.h>
@@ -1426,7 +1426,7 @@ index 0000000000000000000000000000000000000000..28fa52ccb7e958735f94333b761b4f19
 +
 +}  // namespace mtkv4l2
 +
-+#endif  // FURIFOX_MTK_V4L2_CORE_H_
++#endif  // SORREL_MTK_V4L2_CORE_H_
 diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp
 new file mode 100644
 index 0000000000000000000000000000000000000000..613fdc4423f9ed5071316ac8b3af5b1cf9606a9a
@@ -1818,7 +1818,7 @@ index 0000000000000000000000000000000000000000..613fdc4423f9ed5071316ac8b3af5b1c
 +#undef MTK_WARN
 diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..38666db693edbe64755513fc2cfb0786c249b276
+index 0000000000000000000000000000000000000000..78b5e86fa9fb3b8814076a8bfe9fdc1eb9ae50be
 --- /dev/null
 +++ b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h
 @@ -0,0 +1,69 @@
@@ -1837,7 +1837,7 @@ index 0000000000000000000000000000000000000000..38666db693edbe64755513fc2cfb0786
 +
 +namespace mozilla {
 +
-+// Furifox: PDM for the MediaTek "mtk-vcodec-dec" stateful V4L2 decoder
++// Sorrel: PDM for the MediaTek "mtk-vcodec-dec" stateful V4L2 decoder
 +// (MT6877 / FuriPhone FLX1s). Created in the RDD process only; it is inert
 +// on any machine without that device. Controlled by media.mtk-v4l2.enabled.
 +class MtkV4l2DecoderModule final : public PlatformDecoderModule {
@@ -2456,7 +2456,7 @@ index 0000000000000000000000000000000000000000..6f1807cea41fe6abf0320cf3d3320bbe
 +#undef MTK_LOGV
 diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
 new file mode 100644
-index 0000000000000000000000000000000000000000..52e2cb00e9b05d30905ea09afe1fd37be4534782
+index 0000000000000000000000000000000000000000..6c09bb745a6ad80e2933d769a8c3e2c14b524247
 --- /dev/null
 +++ b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
 @@ -0,0 +1,105 @@
@@ -2483,7 +2483,7 @@ index 0000000000000000000000000000000000000000..52e2cb00e9b05d30905ea09afe1fd37b
 +DDLoggedTypeDeclNameAndBase(MtkV4l2VideoDecoder, MediaDataDecoder);
 +
 +// Hardware video decoder for the MediaTek "mtk-vcodec-dec" V4L2 device
-+// (Furifox, FuriPhone FLX1s). Runs in the RDD process. Decoded pictures come
++// (Sorrel, FuriPhone FLX1s). Runs in the RDD process. Decoded pictures come
 +// out MediaTek-tiled (M21S) in ION memory and are de-tiled straight into the
 +// shared-memory YCbCr image that is sent to the compositor (one CPU pass).
 +class MtkV4l2VideoDecoder final
@@ -2566,14 +2566,14 @@ index 0000000000000000000000000000000000000000..52e2cb00e9b05d30905ea09afe1fd37b
 +
 +#endif  // DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2VIDEODECODER_H_
 diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
-index 233832b2af3a5f593f5acd8041cbd234c968e619..a0df6b9b7ede1213de1b9e1e8ed1d5d9aa166bb0 100644
+index 233832b2af3a5f593f5acd8041cbd234c968e619..c73a83af7c53d7653e75c14e05e0f6868289ad3f 100644
 --- a/modules/libpref/init/StaticPrefList.yaml
 +++ b/modules/libpref/init/StaticPrefList.yaml
 @@ -13504,6 +13504,26 @@
    value: true
    mirror: always
  
-+# Furifox: hardware video decoding through the MediaTek downstream V4L2
++# Sorrel: hardware video decoding through the MediaTek downstream V4L2
 +# decoder (mtk-vcodec-dec, MT6877) in the RDD process.
 +- name: media.mtk-v4l2.enabled
 +  type: RelaxedAtomicBool

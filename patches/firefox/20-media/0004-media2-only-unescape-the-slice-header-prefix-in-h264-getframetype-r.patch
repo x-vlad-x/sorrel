@@ -1,8 +1,8 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
 Date: Sun, 29 Nov 2026 19:10:12 +0100
-Subject: [PATCH] Bug furifox-media-2 - Only unescape the slice header prefix
- in H264::GetFrameType. r?
+Subject: [PATCH] Bug sorrel-media-2 - Only unescape the slice header prefix in
+ H264::GetFrameType. r?
 
 Why:
   H264::GetFrameType() runs for every demuxed H.264 sample (MP4Demuxer,
