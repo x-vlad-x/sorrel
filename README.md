@@ -1,8 +1,9 @@
 <div align="center">
 
-<img src="branding/icons/hicolor/scalable/apps/sorrel.svg" width="96" alt="Sorrel icon">
-
-# Sorrel
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="branding/design/sorrel-lockup-dark.svg">
+  <img src="branding/design/sorrel-lockup.svg" width="320" alt="Sorrel">
+</picture>
 
 **An independent web browser for the FuriPhone, built from the Firefox source code**
 
@@ -100,9 +101,29 @@ decoding.
 | ThinLTO and `armv8.2-a` (n=3) | 5.49 → 5.84 | – |
 | PGO on top (n=3 / n=2) | 5.87 → 8.17 | 101.0 → 107.9 |
 
-Speedometer is part of the PGO training set, as in Mozilla's own builds; JetStream is not.
+Together the two steps raise Speedometer 3.1 from 5.49 to 8.17. Speedometer is part of the PGO
+training set, as in Mozilla's own builds; JetStream is not. All numbers come from one FLX1s+
+(MT6877); other devices were not measured.
 
 ## Installing
+
+### From the APT repository
+
+Sorrel is published in the signed APT repository at `deb.xvlad.com` (suite `stable`, component
+`main`), which also delivers updates:
+
+```bash
+sudo install -d -m 0755 /etc/apt/keyrings
+curl -fsSL https://deb.xvlad.com/xvlad.gpg | sudo tee /etc/apt/keyrings/xvlad.gpg >/dev/null
+curl -fsSL https://deb.xvlad.com/xvlad.sources | sudo tee /etc/apt/sources.list.d/xvlad.sources >/dev/null
+sudo apt update
+sudo apt install sorrel
+```
+
+The key is bound to this source only (`Signed-By`) and is not trusted for other repositories.
+Updates then arrive with `sudo apt update && sudo apt upgrade`.
+
+### From a release file
 
 Download `sorrel_<version>_arm64.deb` and `SHA256SUMS` from the
 [Releases](../../releases) page, check the file and install it with apt on the phone:
@@ -122,12 +143,14 @@ Removing the package never deletes your profile in `~/.config/sorrel/sorrel`.
 
 ### Updating
 
-Install the newer `.deb` the same way; apt replaces the old version. To go back, install the
+With the APT repository, `sudo apt upgrade` installs new releases. A downloaded `.deb` is installed
+the same way as the first one; apt replaces the old version. To go back, install the
 previous package with `sudo apt install --allow-downgrades ./sorrel_<old version>_arm64.deb`.
 
 ### Updating from Furifox
 
-Install both packages of the release, `sorrel` and the transitional `furifox`:
+Install both packages of the release, `sorrel` and the transitional `furifox`, either from the APT
+repository (`sudo apt install sorrel furifox`) or from the release files:
 
 ```bash
 sudo apt install ./sorrel_*_arm64.deb ./furifox_*_arm64.deb
@@ -209,3 +232,18 @@ described in [SECURITY.md](SECURITY.md).
 Sorrel is licensed under the [Mozilla Public License 2.0](LICENSE), like Firefox. The icon and
 wordmark are CC BY-SA 4.0 ([branding/LICENSE](branding/LICENSE)); the name and artwork are described
 in [docs/BRANDING.md](docs/BRANDING.md). See [NOTICE](NOTICE) for credits and the trademark notice.
+
+---
+
+## По-русски
+
+Sorrel — независимый веб-браузер для FuriPhone FLX1s, собранный из исходного кода Mozilla Firefox.
+Он не связан с Mozilla и FuriLabs; Firefox — товарный знак Mozilla Foundation. Браузер ставится рядом
+с системным Firefox, декодирует видео аппаратным декодером MediaTek (только MT6877), собран с LTO и
+PGO под процессор телефона и имеет собственный сенсорный интерфейс. Интерфейс следует языку системы,
+русский входит в 40 встроенных языков.
+
+Установка из APT-репозитория — команды в разделе [From the APT repository](#from-the-apt-repository),
+после них `sudo apt install sorrel`. Тем, у кого стоял Furifox (прежнее имя), достаточно
+`sudo apt install sorrel furifox`: профиль переносится при первом запуске Sorrel, см.
+[Updating from Furifox](#updating-from-furifox).
