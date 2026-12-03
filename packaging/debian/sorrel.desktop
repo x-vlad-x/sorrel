@@ -1,19 +1,19 @@
 [Desktop Entry]
 Version=1.0
 Type=Application
-Name=Furifox
+Name=Sorrel
 GenericName=Web Browser
 GenericName[de]=Webbrowser
 GenericName[fr]=Navigateur Web
 GenericName[ru]=Веб-браузер
-Comment=Browse the Web (Firefox optimised for FuriPhone)
-Comment[ru]=Веб-браузер (Firefox, оптимизированный для FuriPhone)
-Keywords=Internet;WWW;Browser;Web;Explorer;Firefox;
-Exec=/usr/lib/furifox/furifox %u
-Icon=furifox
+Comment=Web browser for the FuriPhone FLX1s
+Comment[ru]=Веб-браузер для FuriPhone FLX1s
+Keywords=Internet;WWW;Browser;Web;Explorer;
+Exec=sorrel %u
+Icon=sorrel
 Terminal=false
 StartupNotify=true
-StartupWMClass=furifox
+StartupWMClass=sorrel
 Categories=Network;WebBrowser;
 MimeType=text/html;text/xml;application/xhtml+xml;application/xml;application/rss+xml;application/rdf+xml;image/gif;image/jpeg;image/png;image/webp;image/avif;image/svg+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;
 X-Purism-FormFactor=Workstation;Mobile;
@@ -22,9 +22,9 @@ Actions=new-window;new-private-window;
 [Desktop Action new-window]
 Name=New Window
 Name[ru]=Новое окно
-Exec=/usr/lib/furifox/furifox --new-window %u
+Exec=sorrel --new-window %u
 
 [Desktop Action new-private-window]
 Name=New Private Window
 Name[ru]=Новое приватное окно
-Exec=/usr/lib/furifox/furifox --private-window %u
+Exec=sorrel --private-window %u

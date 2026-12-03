@@ -1,0 +1,14 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Sorrel
+GenericName=Web Browser
+Comment=Web browser for the FuriPhone FLX1s (Furifox is now called Sorrel)
+Exec=furifox %u
+Icon=sorrel
+Terminal=false
+StartupNotify=true
+StartupWMClass=sorrel
+NoDisplay=true
+Categories=Network;WebBrowser;
+MimeType=text/html;text/xml;application/xhtml+xml;application/xml;application/rss+xml;application/rdf+xml;image/gif;image/jpeg;image/png;image/webp;image/avif;image/svg+xml;application/pdf;x-scheme-handler/http;x-scheme-handler/https;

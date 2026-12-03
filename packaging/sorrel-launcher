@@ -1,0 +1,272 @@
+#!/bin/sh
+# sorrel — start Sorrel. Installed by the sorrel .deb as /usr/bin/sorrel. MPL-2.0.
+#
+# Before the first start it moves the profile folder of Furifox (the earlier name of Sorrel) to
+# Sorrel's place, once, as the user. Set SORREL_NO_MIGRATE=1 to skip it. The browser itself
+# cannot do this: the profile is chosen in C++ before any script runs.
+#
+# Profile roots (toolkit/xre/nsXREDirProvider.cpp): ~/.<vendor>/<app> if that directory exists
+# or legacy mode is forced, else ${XDG_CONFIG_HOME:-~/.config}/<vendor>/<app>.
+#   Furifox (vendor Mozilla):  ~/.mozilla/furifox, or ~/.config/mozilla/furifox
+#   Sorrel (vendor Sorrel):    ~/.sorrel/sorrel (legacy), or ~/.config/sorrel/sorrel
+# Dedicated profiles are keyed by a hash of the install dir, which changes with /usr/lib/sorrel.
+# On the first run of a new install Firefox takes the Default=1 profile of profiles.ini only if
+# its compatibility.ini names the same application dir; otherwise it creates a new empty profile.
+# Hence, after moving the root, the profile that Furifox used gets Default=1, the old [Install*]
+# sections are dropped (installs.ini too) and compatibility.ini is pointed at /usr/lib/sorrel.
+# Backups: *.furifox-migration.bak next to each rewritten file. Nothing is deleted.
+# The old place becomes a symlink to the new root, so an older build still finds the profile.
+# If the old profile is in use, nothing is moved and Sorrel is not started either (it would
+# create a new profile and the move would never happen); the user is asked to close Furifox.
+# The cache (~/.cache/mozilla/furifox) is moved too when possible: it is only a cache, so a
+# failure is ignored and no link is left behind.
+#
+# SORREL_APP_BIN overrides the started binary (default /usr/lib/sorrel/sorrel); used by the
+# tests in packaging/tests/.
+
+APP_BIN="${SORREL_APP_BIN:-/usr/lib/sorrel/sorrel}"
+APP_DIR="${APP_BIN%/*}"
+
+sorrel_log() { printf 'sorrel: %s\n' "$*" >&2; }
+
+# Tell the user why nothing happens; stderr is not visible when started from the launcher grid.
+sorrel_notify() {
+  sorrel_log "$1"
+  if [ ! -t 2 ] && command -v notify-send >/dev/null 2>&1; then
+    notify-send -a Sorrel -i sorrel "Sorrel" "$1" >/dev/null 2>&1 || true
+  fi
+}
+
+# 0 if a Furifox process of this user runs or a profile below $1 has a live lock
+sorrel_old_in_use() {
+  _uid=$(id -u)
+  for _name in furifox furifox-bin; do
+    for _pid in $(pgrep -u "$_uid" -x "$_name" 2>/dev/null); do
+      # this script itself is named furifox when started through /usr/bin/furifox
+      [ "$_pid" = "$$" ] || return 0
+    done
+  done
+  # Firefox's lock symlink on Linux: <profile>/lock -> "<ip>:+<pid>"; a stale one (crash) is ignored
+  for _lock in "$1"/*/lock; do
+    [ -L "$_lock" ] || continue
+    _t=$(readlink "$_lock") || return 0
+    _pid=${_t##*+}
+    case $_pid in ''|*[!0-9]*) return 0 ;; esac
+    if kill -0 "$_pid" 2>/dev/null || [ -d "/proc/$_pid" ]; then return 0; fi
+  done
+  return 1
+}
+
+# Print the descriptor (Path= value) of the profile Furifox started with, from $1/profiles.ini
+# (or its backup) and installs.ini: the Default of an [Install*] section whose profile was last
+# run from a .../furifox dir, else the first [Install*] Default that is a known profile, else the
+# profile with Default=1.
+sorrel_old_default() {
+  _ini="$1/profiles.ini"
+  [ -f "$_ini.furifox-migration.bak" ] && _ini="$_ini.furifox-migration.bak"
+  _inst="$1/installs.ini"
+  [ -f "$_inst.furifox-migration.bak" ] && _inst="$_inst.furifox-migration.bak"
+  [ -f "$_inst" ] || _inst=/dev/null
+  # lines: "P<TAB>isrelative<TAB>path", "C<TAB>path" (install default), "D<TAB>path" (Default=1)
+  awk -v profiles="$_ini" '
+    /^\[/ { sec = substr($0, 2, index($0, "]") - 2); next }
+    {
+      sub(/\r$/, "")
+      eq = index($0, "="); if (eq == 0) next
+      k = substr($0, 1, eq - 1); v = substr($0, eq + 1)
+      isprof = (FILENAME == profiles && sec ~ /^Profile/)
+      isinst = (FILENAME == profiles ? sec ~ /^Install/ : sec != "")
+      if (isprof && k == "Path") { path[sec] = v; order[++n] = sec }
+      if (isprof && k == "IsRelative") rel[sec] = v
+      if (isprof && k == "Default" && v == "1") def = sec
+      if (isinst && k == "Default" && v != "") print "C\t" v
+    }
+    END {
+      for (i = 1; i <= n; i++) print "P\t" (rel[order[i]] == "0" ? 0 : 1) "\t" path[order[i]]
+      if (def != "" && def in path) print "D\t" path[def]
+    }' "$_ini" "$_inst" > "$1/.furifox-migration.list" || return 1
+  _best="" _first="" _dflt=""
+  while IFS='	' read -r _kind _a _b; do
+    case $_kind in
+      C)
+        # only descriptors of listed profiles
+        grep -q -F -x "P	0	$_a" "$1/.furifox-migration.list" ||
+          grep -q -F -x "P	1	$_a" "$1/.furifox-migration.list" || continue
+        [ -n "$_first" ] || _first=$_a
+        if [ -z "$_best" ]; then
+          case $_a in /*) _dir=$_a ;; *) _dir="$1/$_a" ;; esac
+          if grep -q -E '^LastPlatformDir=.*/furifox/?$' "$_dir/compatibility.ini" 2>/dev/null; then
+            _best=$_a
+          fi
+        fi
+        ;;
+      D) _dflt=$_a ;;
+    esac
+  done < "$1/.furifox-migration.list"
+  rm -f "$1/.furifox-migration.list"
+  if [ -n "$_best" ]; then printf '%s\n' "$_best"
+  elif [ -n "$_first" ]; then printf '%s\n' "$_first"
+  else printf '%s\n' "$_dflt"
+  fi
+}
+
+# Rewrite $1 with awk program $2 (variables in $3), keeping $1.furifox-migration.bak once.
+sorrel_rewrite() {
+  _f=$1
+  awk -v target="$3" -v app="$APP_DIR" "$2" "$_f" > "$_f.furifox-migration.tmp" || {
+    rm -f "$_f.furifox-migration.tmp"; return 1; }
+  if cmp -s "$_f" "$_f.furifox-migration.tmp"; then
+    rm -f "$_f.furifox-migration.tmp"; return 0
+  fi
+  if [ ! -e "$_f.furifox-migration.bak" ]; then
+    cp -p "$_f" "$_f.furifox-migration.bak" || { rm -f "$_f.furifox-migration.tmp"; return 1; }
+  fi
+  mv -f "$_f.furifox-migration.tmp" "$_f"
+}
+
+# profiles.ini: drop [Install*] sections and every Default= of [Profile*]; Default=1 on target
+SORREL_AWK_PROFILES='
+  function flush(   i, m) {
+    if (hdr == "") { for (i = 1; i <= n; i++) print buf[i]; n = 0; return }
+    if (!skip) {
+      print hdr
+      m = n; while (m > 0 && buf[m] ~ /^[ \t\r]*$/) m--
+      for (i = 1; i <= m; i++) print buf[i]
+      if (isprof && target != "" && path == target) print "Default=1"
+      print ""
+    }
+    n = 0
+  }
+  /^\[/ {
+    flush(); hdr = $0; sec = substr($0, 2, index($0, "]") - 2)
+    skip = (sec ~ /^Install/); isprof = (sec ~ /^Profile/); path = ""; next
+  }
+  isprof && /^Default=/ { next }
+  { if (isprof && index($0, "Path=") == 1) { path = substr($0, 6); sub(/\r$/, "", path) }
+    buf[++n] = $0 }
+  END { flush() }'
+
+# compatibility.ini: an application dir named furifox becomes the Sorrel dir
+SORREL_AWK_COMPAT='
+  /^LastPlatformDir=/ { v = substr($0, 17); if (v ~ /\/furifox\/?$/) $0 = "LastPlatformDir=" app }
+  /^LastAppDir=/ { v = substr($0, 12); if (v ~ /\/furifox\/browser\/?$/) $0 = "LastAppDir=" app "/browser" }
+  { print }'
+
+# Steps after the move, in the new root $1; repeated after an interruption (pending marker).
+sorrel_finish_migration() {
+  _root=$1
+  if [ -f "$_root/profiles.ini" ]; then
+    _target=$(sorrel_old_default "$_root") || return 1
+    sorrel_rewrite "$_root/profiles.ini" "$SORREL_AWK_PROFILES" "$_target" || return 1
+  fi
+  if [ -f "$_root/installs.ini" ] && [ ! -e "$_root/installs.ini.furifox-migration.bak" ]; then
+    mv -f "$_root/installs.ini" "$_root/installs.ini.furifox-migration.bak" || return 1
+  fi
+  for _c in "$_root"/*/compatibility.ini; do
+    [ -f "$_c" ] || continue
+    sorrel_rewrite "$_c" "$SORREL_AWK_COMPAT" "" || return 1
+  done
+  # profiles outside the root (IsRelative=0)
+  if [ -f "$_root/profiles.ini" ]; then
+    sed -n 's/^Path=\(\/.*\)$/\1/p' "$_root/profiles.ini" | while IFS= read -r _p; do
+      [ -f "$_p/compatibility.ini" ] && sorrel_rewrite "$_p/compatibility.ini" "$SORREL_AWK_COMPAT" ""
+    done
+  fi
+  printf 'migrated from %s on %s\n' "$2" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$_root/.migrated-from-furifox" || return 1
+  rm -f "$_root/.furifox-migration-pending"
+}
+
+# Returns non-zero if Sorrel must not start now (message already shown).
+sorrel_migrate() {
+  [ "${SORREL_NO_MIGRATE:-}" = 1 ] && return 0
+  _home=${HOME:-}
+  case $_home in /?*) ;; *) return 0 ;; esac
+  _cfg=${XDG_CONFIG_HOME:-}
+  case $_cfg in /*) ;; *) _cfg="$_home/.config" ;; esac
+
+  # Sorrel's root (MOZ_USER_DIR is "mozilla": ~/mozilla existing also means legacy mode)
+  if [ -e "$_home/.sorrel/sorrel" ]; then
+    _new="$_home/.sorrel/sorrel"
+  else
+    case ${MOZ_LEGACY_HOME:-} in
+      1*) _new="$_home/.sorrel/sorrel" ;;
+      *) if [ -e "$_home/mozilla" ]; then _new="$_home/.sorrel/sorrel"; else _new="$_cfg/sorrel/sorrel"; fi ;;
+    esac
+  fi
+  if [ -e "$_new" ] || [ -L "$_new" ]; then
+    if [ -f "$_new/.furifox-migration-pending" ] && [ ! -L "$_new" ]; then
+      sorrel_finish_migration "$_new" "$(sed -n 1p "$_new/.furifox-migration-pending")" ||
+        { sorrel_notify "Could not finish moving the Furifox profile in $_new."; return 1; }
+      sorrel_log "finished moving the Furifox profile folder to $_new"
+    fi
+    return 0
+  fi
+
+  # Furifox's root: the legacy dir wins when it exists (same rule as above)
+  _old=""
+  for _d in "$_home/.mozilla/furifox" "$_cfg/mozilla/furifox"; do
+    if [ -L "$_d" ]; then break; fi
+    if [ -d "$_d" ]; then _old=$_d; break; fi
+  done
+  [ -n "$_old" ] || return 0
+
+  if sorrel_old_in_use "$_old"; then
+    sorrel_notify "Furifox is still running. Close it, then start Sorrel again to take over its profile."
+    return 1
+  fi
+  _parent=${_new%/*}
+  # private, as Firefox creates it (0700)
+  (umask 077 && mkdir -p "$_parent") || { sorrel_notify "Could not create $_parent."; return 1; }
+  if [ "$(stat -c %d "$_old")" != "$(stat -c %d "$_parent")" ]; then
+    sorrel_notify "The Furifox profile $_old is on another file system than $_parent; move it there by hand or start with SORREL_NO_MIGRATE=1."
+    return 1
+  fi
+  printf '%s\n' "$_old" > "$_old/.furifox-migration-pending" || {
+    sorrel_notify "Could not prepare the move of the Furifox profile $_old."; return 1; }
+  if ! mv -T -- "$_old" "$_new"; then
+    rm -f "$_old/.furifox-migration-pending"
+    sorrel_notify "Could not move the Furifox profile $_old to $_new."
+    return 1
+  fi
+  ln -s -- "$_new" "$_old" || sorrel_log "warning: could not leave a link at $_old"
+  if ! sorrel_finish_migration "$_new" "$_old"; then
+    sorrel_notify "Moved the Furifox profile to $_new, but could not update its settings files."
+    return 1
+  fi
+
+  # cache: same rule as Firefox (XDG only), best effort
+  _cache=${XDG_CACHE_HOME:-}
+  case $_cache in /*) ;; *) _cache="$_home/.cache" ;; esac
+  if [ -d "$_cache/mozilla/furifox" ] && [ ! -L "$_cache/mozilla/furifox" ] &&
+     [ ! -e "$_cache/sorrel/sorrel" ] && (umask 077 && mkdir -p "$_cache/sorrel") 2>/dev/null &&
+     [ "$(stat -c %d "$_cache/mozilla/furifox")" = "$(stat -c %d "$_cache/sorrel")" ]; then
+    mv -T -- "$_cache/mozilla/furifox" "$_cache/sorrel/sorrel" 2>/dev/null || true
+  fi
+  sorrel_log "moved the Furifox profile folder $_old to $_new (set SORREL_NO_MIGRATE=1 to skip)"
+  return 0
+}
+
+# Web apps linked to Furifox (sorrel-pwa-runtime): point them at Sorrel; retried on every start
+# while a web app runs.
+sorrel_relink_webapps() {
+  [ "${SORREL_NO_MIGRATE:-}" = 1 ] && return 0
+  _ud=${FFPWA_USERDATA:-}
+  if [ -z "$_ud" ]; then
+    _ud=${XDG_DATA_HOME:-}
+    case $_ud in /?*) ;; *) _ud="${HOME:-}/.local/share" ;; esac
+    _ud="$_ud/firefoxpwa"
+  fi
+  if [ -f "$_ud/runtime/.furifox-runtime" ] && [ -x "$APP_DIR/sorrel-pwa-runtime" ]; then
+    SORREL_APP_DIR="$APP_DIR" FFPWA_USERDATA="$_ud" "$APP_DIR/sorrel-pwa-runtime" link >/dev/null 2>&1 || true
+  fi
+}
+
+sorrel_migrate || exit 1
+sorrel_relink_webapps
+# The desktop entry runs "sorrel", i.e. this script. Gecko compares the default browser's command
+# with MOZ_APP_LAUNCHER (else its own binary), and uses it for "make default" and session restore.
+if [ -z "${MOZ_APP_LAUNCHER:-}" ] && [ -x /usr/bin/sorrel ]; then
+  MOZ_APP_LAUNCHER=/usr/bin/sorrel
+  export MOZ_APP_LAUNCHER
+fi
+exec "$APP_BIN" "$@"
