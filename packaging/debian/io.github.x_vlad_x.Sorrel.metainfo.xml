@@ -19,6 +19,28 @@
     </ul>
   </description>
   <launchable type="desktop-id">sorrel.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A web page with the address bar at the bottom</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/page.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The tab overview</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/tabs.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The main menu</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/menu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>About Sorrel</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/about.png</image>
+    </screenshot>
+  </screenshots>
   <url type="homepage">https://github.com/x-vlad-x/sorrel</url>
   <url type="bugtracker">https://github.com/x-vlad-x/sorrel/issues</url>
   <categories>

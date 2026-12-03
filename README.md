@@ -31,6 +31,25 @@ was measured on the phone with the scripts in this repository.
 > Builds made before the first release were called Furifox. Their installations and profiles move
 > to Sorrel automatically, see [Updating from Furifox](#updating-from-furifox).
 
+## Screenshots
+
+<p align="center">
+  <img src="docs/screenshots/home.png" width="180" alt="Phosh overview with the Sorrel window and the Sorrel icon in the app search">
+  <img src="docs/screenshots/page.png" width="180" alt="A Wikipedia article with the address bar at the bottom">
+  <img src="docs/screenshots/tabs.png" width="180" alt="The tab overview with three tabs">
+  <img src="docs/screenshots/menu.png" width="180" alt="The main menu as a bottom sheet">
+</p>
+<p align="center">
+  <img src="docs/screenshots/new-tab.png" width="180" alt="The new tab page">
+  <img src="docs/screenshots/settings.png" width="180" alt="Settings">
+  <img src="docs/screenshots/about.png" width="180" alt="The About Sorrel dialog with the trademark notice">
+</p>
+
+Taken on a FuriPhone FLX1s+ with FuriOS 14 and Phosh, from the 161.0-1 package. The Wikipedia
+article [Sorrel](https://en.wikipedia.org/wiki/Rumex_acetosa) is CC BY-SA 4.0; the photo in it,
+[(MHNT) Rumex acetosa – Habit](https://commons.wikimedia.org/wiki/File:(MHNT)_Rumex_acetosa_-_Habit.jpg),
+is by Didier Descouens, CC BY-SA 4.0.
+
 ## Supported systems
 
 | Device | System | Status |
