@@ -19,7 +19,9 @@ problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Building and testing
 
-See [docs/BUILDING.md](docs/BUILDING.md). Before sending a change, run the tests that cover it on a
+See [docs/BUILDING.md](docs/BUILDING.md). `ci/lint.sh` runs the static checks that need neither the
+Firefox source nor a phone (script syntax, the launcher's migration tests, the package metadata);
+the same checks run on every push. Before sending a change, also run the tests that cover it on a
 phone, at least:
 
 ```bash
