@@ -80,6 +80,16 @@ def wordmark_svg(fill):
             f' fill="{fill}">\n  <path d="{paths[0]}"/>\n</svg>\n')
 
 
+def sniffable_svg(text):
+    """The notice comment moved inside the root element. gdk-pixbuf recognises an SVG by finding
+    "<svg" in the first bytes of the file; behind the ~270-byte notice it does not, and Phosh's
+    overview then shows the missing-image icon for the window (GTK 3 loads the scalable icon there,
+    while the app grid picks a PNG size)."""
+    m = re.match(r"(<\?xml[^>]*\?>\n)(<!--.*?-->)\n(<svg[^>]*>\n)", text, re.S)
+    assert m, "sniffable_svg: unexpected SVG header"
+    return m.group(1) + m.group(3) + "  " + m.group(2).replace("\n     ", "\n       ") + "\n" + text[m.end():]
+
+
 def main():
     if not shutil.which("rsvg-convert"):
         sys.exit("rsvg-convert not found")
@@ -137,7 +147,12 @@ def main():
             "    color-scheme: dark;\n  }\n\n"
             "  #bottomBox {\n    background-color: hsla(258, 22%, 8%, 0.5);\n  }\n}\n\n"
             "#rightBox {\n  background-size: auto 44px;\n  margin-inline: 30px;\n  padding-top: 64px;\n}\n\n"
-            "#bottomBox {\n  padding: 15px 10px;\n}\n",
+            "#bottomBox {\n  padding: 15px 10px;\n}\n\n"
+            "/* The upstream paragraphs name the vendor as a global community and ask for donations to the\n"
+            "   Mozilla Foundation. Neither fits Sorrel: the dialog keeps the version, the links and the\n"
+            "   trademark notice. */\n"
+            "#communityDesc,\n#communityExperimentalDesc,\n#contributeDesc,\n#contributeDescReferrals {\n"
+            "  display: none !important;\n}\n",
         "locales/moz.build": MPL + 'JAR_MANIFESTS += ["jar.mn"]\n',
         "locales/jar.mn": MPL +
             "[localization] @AB_CD@.jar:\n  branding                                          (en-US/**/*.ftl)\n\n"
@@ -181,7 +196,8 @@ def main():
         save_png(render_svg(MASTER, s), os.path.join(ICONS, "hicolor", f"{s}x{s}", "apps", "sorrel.png"))
     for sub, src, name in (("scalable", MASTER, "sorrel.svg"), ("symbolic", SYMBOLIC, "sorrel-symbolic.svg")):
         os.makedirs(os.path.join(ICONS, "hicolor", sub, "apps"))
-        shutil.copy(src, os.path.join(ICONS, "hicolor", sub, "apps", name))
+        with open(src) as f, open(os.path.join(ICONS, "hicolor", sub, "apps", name), "w") as g:
+            g.write(sniffable_svg(f.read()))
     print("wrote", OUT, "and", ICONS)
 
 

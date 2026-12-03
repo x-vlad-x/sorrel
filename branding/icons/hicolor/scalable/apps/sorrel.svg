@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- Sorrel artwork. Copyright (c) 2026 Vladislav Shadiuk, CC BY-SA 4.0 (branding/LICENSE).
-     Original design: a sorrel leaf (Rumex acetosa) inlaid in an enamel tile. Not derived from the
-     Firefox logo; not affiliated with Mozilla or FuriLabs. -->
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="128" height="128" viewBox="0 0 128 128">
+  <!-- Sorrel artwork. Copyright (c) 2026 Vladislav Shadiuk, CC BY-SA 4.0 (branding/LICENSE).
+       Original design: a sorrel leaf (Rumex acetosa) inlaid in an enamel tile. Not derived from the
+       Firefox logo; not affiliated with Mozilla or FuriLabs. -->
   <defs>
     <path id="half-left"  d="M 0,-50 C -9,-37 -26,-20 -28,-2 C -29,10 -26,19 -22,25 C -26,31 -30,37 -33,43 C -24,41 -14,34 -8,27 C -5,24 -2,21 0,19 Z"/>
     <path id="half-right" d="M 0,-50 C 9,-37 26,-20 28,-2 C 29,10 26,19 22,25 C 26,31 30,37 33,43 C 24,41 14,34 8,27 C 5,24 2,21 0,19 Z"/>

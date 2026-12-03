@@ -36,7 +36,7 @@ Rebase risk: low; new directory only. Depends on branding-common.mozbuild
  .../branding/sorrel/content/about-logo@2x.png | Bin 0 -> 17955 bytes
  .../sorrel/content/about-wordmark.svg         |   5 +
  browser/branding/sorrel/content/about.png     | Bin 0 -> 10951 bytes
- .../branding/sorrel/content/aboutDialog.css   |  25 +++
+ .../branding/sorrel/content/aboutDialog.css   |  35 +++
  .../branding/sorrel/content/document_pdf.svg  |  11 +
  .../sorrel/content/firefox-wordmark.svg       |   5 +
  browser/branding/sorrel/content/jar.mn        |  22 ++
@@ -56,7 +56,7 @@ Rebase risk: low; new directory only. Depends on branding-common.mozbuild
  browser/branding/sorrel/locales/moz.build     |   5 +
  browser/branding/sorrel/moz.build             |  11 +
  .../branding/sorrel/pref/firefox-branding.js  | 204 ++++++++++++++++++
- 28 files changed, 359 insertions(+)
+ 28 files changed, 369 insertions(+)
  create mode 100644 browser/branding/sorrel/configure.sh
  create mode 100644 browser/branding/sorrel/content/about-logo-private.png
  create mode 100644 browser/branding/sorrel/content/about-logo-private@2x.png
@@ -1462,10 +1462,10 @@ HcmV?d00001
 
 diff --git a/browser/branding/sorrel/content/aboutDialog.css b/browser/branding/sorrel/content/aboutDialog.css
 new file mode 100644
-index 0000000000000000000000000000000000000000..5a7d828e929fc96bb66fd11d056a558ad88b5402
+index 0000000000000000000000000000000000000000..ed023d1c193ad1dcf5b1ada407ea980f6464231e
 --- /dev/null
 +++ b/browser/branding/sorrel/content/aboutDialog.css
-@@ -0,0 +1,25 @@
+@@ -0,0 +1,35 @@
 +/* This Source Code Form is subject to the terms of the Mozilla Public
 + * License, v. 2.0. If a copy of the MPL was not distributed with this
 + * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
@@ -1490,6 +1490,16 @@ index 0000000000000000000000000000000000000000..5a7d828e929fc96bb66fd11d056a558a
 +
 +#bottomBox {
 +  padding: 15px 10px;
++}
++
++/* The upstream paragraphs name the vendor as a global community and ask for donations to the
++   Mozilla Foundation. Neither fits Sorrel: the dialog keeps the version, the links and the
++   trademark notice. */
++#communityDesc,
++#communityExperimentalDesc,
++#contributeDesc,
++#contributeDescReferrals {
++  display: none !important;
 +}
 diff --git a/browser/branding/sorrel/content/document_pdf.svg b/browser/branding/sorrel/content/document_pdf.svg
 new file mode 100644

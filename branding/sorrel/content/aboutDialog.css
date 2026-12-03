@@ -23,3 +23,13 @@
 #bottomBox {
   padding: 15px 10px;
 }
+
+/* The upstream paragraphs name the vendor as a global community and ask for donations to the
+   Mozilla Foundation. Neither fits Sorrel: the dialog keeps the version, the links and the
+   trademark notice. */
+#communityDesc,
+#communityExperimentalDesc,
+#contributeDesc,
+#contributeDescReferrals {
+  display: none !important;
+}
