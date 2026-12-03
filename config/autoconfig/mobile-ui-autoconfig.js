@@ -97,8 +97,10 @@ function uiPackage() {
 // out for that reason. Idempotent: a value is copied only when the new name has no user value of
 // its own, and the old one is cleared, so a second run finds nothing to do. The old stamp is only
 // cleared; an empty new stamp costs one startup-cache invalidation, as after any UI update.
-// Can be removed two releases after the rename (users may skip a version).
+// furifox.mcf.stamp is the stamp of an earlier loader that nothing reads any more; it is dropped
+// in the same pass. Can be removed two releases after the rename (users may skip a version).
 const OLD_BRANCH = "furifox.mobile-ui.";
+const OBSOLETE_PREFS = ["furifox.mcf.stamp"];
 const NEW_BRANCH = "mobile-ui.";
 const MIGRATED_PREF = "mobile-ui.migration.prefs-v1";
 
@@ -129,6 +131,9 @@ function migrateOldPrefs() {
       // one unreadable pref must not cost the user the others, nor the UI
       Cu.reportError(`Mobile UI: pref migration of ${oldName}: ${e}`);
     }
+  }
+  for (const name of OBSOLETE_PREFS) {
+    prefs.clearUserPref(name);
   }
   prefs.setBoolPref(MIGRATED_PREF, true);
 }
