@@ -223,3 +223,35 @@
     }
   }
 }
+
+/* ---- About dialog: the logo above the text ------------------------------------------------------- */
+/* The dialog sets a 210px logo column beside the text; on a 360px screen that leaves the wordmark
+ * cut off and the text a column a few words wide. Its boxes are XUL elements, hence *|*; the
+ * dialog's own sheets are author sheets, hence !important. */
+
+@-moz-document url-prefix("chrome://browser/content/aboutDialog.xhtml") {
+  @media (max-width: 700px) {
+    *|*#clientBox {
+      flex-direction: column !important;
+    }
+
+    *|*#leftBox {
+      /* the flex="1" attribute grows it (xul.css); a maximum is the way to stop that */
+      min-width: 0 !important;
+      min-height: 152px !important;
+      max-height: 152px !important;
+      margin: 16px 0 0 !important;
+      background-size: 136px auto !important;
+      background-position: center 8px !important;
+    }
+
+    *|*#rightBox {
+      max-width: none !important;
+      margin-inline: 24px !important;
+      padding-top: 60px !important;
+      background-position: center 0 !important;
+      align-items: center !important;
+      text-align: center;
+    }
+  }
+}
