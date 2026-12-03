@@ -1,6 +1,6 @@
-# ADR-0003: Furifox's own V4L2 decoder module for mtk-vcodec-dec (MtkV4l2 PDM)
+# ADR-0003: Own V4L2 decoder module for mtk-vcodec-dec (MtkV4l2 PDM)
 
-- Status: accepted, implemented (patch `20-media/0001`, Firefox branch `furifox-161`)
+- Status: accepted, implemented (patch `20-media/0001`, Firefox branch `sorrel-161`)
 - Date: 2026-11-29
 - Supersedes: Option C of ADR-0002 ("FFmpeg v4l2m2m + mmap NV12 copy")
 - Related: ADR-0002, `docs/architecture/v4l2-decoder-integration-design.md`, `tools/diag/mtkvdec-test/`,
@@ -62,7 +62,7 @@ Add a dedicated PlatformDecoderModule, `dom/media/platforms/mtkv4l2/`, compiled 
   size/rate/MemAvailable limits above. One IPC round trip per buffer at decoder start (~25 buffers).
 − The UFO property is global until reboot: other users of the vendor decoder (Waydroid apps, the system
   firefox if it ever decoded through Codec2) get the uncompressed layout as well. UFO is an optimisation,
-  so they keep working; Furifox does not try to restore the value (racy with other instances).
+  so they keep working; Sorrel does not try to restore the value (racy with other instances).
 − Downstream-only driver quirks are encoded in the core (reserved field, M21S request trick, LAST-based
   resolution change). Upstream mtk-vcodec (mainline, MT8183/8192/8195) uses MMAP + MM21 and stateless
   decoding; this module is not meant for it and declines it (driver-name check).

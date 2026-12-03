@@ -1,11 +1,11 @@
 name: Feature request
-description: Suggest an idea for Furifox
+description: Suggest an idea for Sorrel
 labels: [enhancement]
 body:
   - type: markdown
     attributes:
       value: |
-        Furifox changes Firefox only where the phone needs it. Ideas that make it faster or lighter should say how the improvement could be measured; see CONTRIBUTING.md.
+        Sorrel changes Firefox only where the phone needs it. Ideas that make it faster or lighter should say how the improvement could be measured; see CONTRIBUTING.md.
   - type: textarea
     id: problem
     attributes:

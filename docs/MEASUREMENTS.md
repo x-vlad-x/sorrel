@@ -1,13 +1,15 @@
-# Furifox measurements
+# Sorrel measurements
 
-This is the measurement log for Furifox on a FuriPhone FLX1s+ (FuriOS/Phosh; MediaTek hardware video
+This is the measurement log for Sorrel on a FuriPhone FLX1s+ (FuriOS/Phosh; MediaTek hardware video
 decoder exposed as `MtkV4l2`, Mali GPU driver used through libhybris, 90 Hz panel). All numbers come
-from one phone and should be read as indicative for that device, not as general results.
+from one phone and should be read as indicative for that device, not as general results. All
+measurements up to 2026-11-30 were made on builds published as Furifox (now Sorrel, see D30); their
+build and package names are kept as they were.
 
 Conventions:
 
 - **cores** is CPU time divided by wall-clock time, summed over all threads of the measured processes:
-  1.0 means one CPU core fully busy for the measurement window. "Whole tree" means all Furifox processes
+  1.0 means one CPU core fully busy for the measurement window. "Whole tree" means all browser processes
   (parent, content, RDD, etc.); "parent" is the main browser process.
 - Every result states its date, build, conditions (temperature, brightness, network, charge, warm-up
   where known), the number of repeats (n=) and the spread. Where a run has n=1 it is labelled as such
@@ -27,9 +29,9 @@ Conventions:
 ## Baseline: stock Firefox 151.0.4 on the FLX1s+ (2026-11-28, n=1, indicative)
 
 Summary: `bench/results/baseline-firefox151.md`; raw: `bench/results/baseline-firefox151-*.{json,txt}`.
-Conditions: test profile `/tmp/furifox-baseline` (default mcf prefs, uBO via policies), Marionette,
-phone under unrelated background load (loadavg 4–6, swap in use), no control of temperature or
-brightness. No repeats.
+Conditions: test profile `/tmp/furifox-baseline` (now `/tmp/sorrel-baseline`; default mcf prefs, uBO
+via policies), Marionette, phone under unrelated background load (loadavg 4–6, swap in use), no
+control of temperature or brightness. No repeats.
 
 | Metric | Value | Source |
 |---|---|---|
@@ -44,7 +46,7 @@ brightness. No repeats.
 | Mean CPU over the run (773 s) | 1.08 cores (parent 1.06) | procinfo-phone-videopage.json |
 | Pageload load/FCP | wikipedia.org 1357/1255; en.wikipedia/Firefox 904/473; mozilla.org 876/615; duckduckgo 2026/504 ms | pageload.json |
 
-Open items for a fair comparison with Furifox: ≥5 repeats, a quiet phone, fixed brightness and charge,
+Open items for a fair comparison with Sorrel: ≥5 repeats, a quiet phone, fixed brightness and charge,
 thermal zones, a perf profile of the 1.48-cores case, `idle_cpu.sh` on a cold profile with and without
 the mcf frame-rate prefs, hardware-decoding clips at 720p/1080p.
 
@@ -117,7 +119,7 @@ Raw data (not in the repository): `page-cpu-ddg/`.
 Conclusion: the FF151 baseline pathology (≈1.48 cores on the same page) **does not reproduce on
 Furifox, with or without mcf**. Remaining suspects: FF151 itself, uBO, and the prefs from mcf
 `mobile-config-prefs.js` (`layout.frame_rate=0`, `gfx.display.max-frame-rate=120`,
-`widget.wayland.vsync.keep-firing-at-idle`), which Furifox deliberately does not set (D15/D16).
+`widget.wayland.vsync.keep-firing-at-idle`), which Sorrel deliberately does not set (D15/D16).
 
 ## Robustness of hardware video playback in the browser (2026-11-29, `tests/video/run_scenarios.sh`, build 1b7d79c+09203b4)
 
@@ -154,7 +156,7 @@ content RefreshDriverTick 0.21 ms (ticks on every vsync even for an OMTA animati
 ≈2 ms/frame against ≈11 ms of CPU per frame for the whole parent, so the main cost is inside the GL/EGL
 calls of the hybris Mali driver (mali-cmar-backend, native Renderer frames, swap) plus a Glean
 TimingDistribution sample on every frame (~0.07 cores). Stacks require a build with frame pointers
-(`build/mozconfigs/furifox-aarch64-fp.mozconfig`, objdir `obj-aarch64-furifox-fp`).
+(`build/mozconfigs/sorrel-aarch64-fp.mozconfig`, objdir `obj-aarch64-sorrel-fp`).
 
 Native stacks (frame-pointer build, `tools/diag/profile_dump.js` + `tools/diag/profile_native_summary.py`,
 animation): Renderer spends 44 % of its CPU weight in a libc wait primitive (nearest symbol
@@ -215,7 +217,8 @@ Glean 10 % (before D19).
 
 ## Hardware vs software decoding, re-measured with corrected accounting (2026-11-29, installed 0furifox2 = D18, mcf, n=2, 20 s)
 
-`BIN=/usr/lib/furifox/furifox hwdec_matrix.sh 2 20`. Raw data (not in the repository): `hwsw-matrix-v2/`.
+`BIN=/usr/lib/furifox/furifox hwdec_matrix.sh 2 20` (with the renamed package:
+`/usr/lib/sorrel/sorrel`). Raw data (not in the repository): `hwsw-matrix-v2/`.
 
 | Clip | HW total (parent/rdd/content) | SW total (parent/rdd/content) | frames, dropped HW/SW |
 |---|---|---|---|
@@ -297,8 +300,8 @@ Raw data (not in the repository): `sp3-pgo/`, `js22-pgo/`, `pgo-cpu/`.
 
 ## Mobile shell (D26) vs mcf (2026-11-30, one build: 0furifox5 source tree + `mobile-ui/`, n=3, interleaved)
 
-Variants: `shell` (default) and `mcf` (`furifox.mobile-ui.legacy-mcf=true`), fresh test profile for
-every run.
+Variants: `shell` (default) and `mcf` (`furifox.mobile-ui.legacy-mcf=true`, now
+`mobile-ui.legacy-mcf`), fresh test profile for every run.
 
 | Scenario | shell | mcf | Conclusion |
 |---|---|---|---|

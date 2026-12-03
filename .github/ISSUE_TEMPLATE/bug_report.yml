@@ -38,10 +38,10 @@ body:
     validations:
       required: true
   - type: input
-    id: furifox
+    id: sorrel
     attributes:
-      label: Furifox version
-      description: From `dpkg -s furifox | grep Version`.
+      label: Sorrel version
+      description: From `dpkg -s sorrel | grep Version`.
     validations:
       required: true
   - type: dropdown
@@ -62,5 +62,5 @@ body:
     attributes:
       label: Logs
       description: |
-        Output of `furifox` started from a terminal, or the relevant part of `about:support`, if useful. Check it for personal data before posting.
+        Output of `sorrel` started from a terminal, or the relevant part of `about:support`, if useful. Check it for personal data before posting.
       render: text

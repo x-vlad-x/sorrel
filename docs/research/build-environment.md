@@ -1,4 +1,4 @@
-# Furifox build environment: workstation assessment (2026-11-28)
+# Furifox (now Sorrel) build environment: workstation assessment (2026-11-28)
 
 Scope: cross-compiling Firefox for aarch64 Debian "FuriOS forky" (Debian 14 testing based)
 on a CachyOS workstation. Everything below was measured on that workstation;

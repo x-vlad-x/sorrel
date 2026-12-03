@@ -1,6 +1,6 @@
 # MtkV4l2 decoder — integration design
 
-Implementation of ADR-0003 (Firefox branch `furifox-161`, patch `patches/firefox/20-media/0001-*`).
+Implementation of ADR-0003 (Firefox branch `sorrel-161`, patch `patches/firefox/20-media/0001-*`).
 Code: `dom/media/platforms/mtkv4l2/` in the Firefox tree.
 
 ## 1. Where it sits
@@ -77,7 +77,7 @@ ION memory is not counted in the RDD's RSS. The hardware runs ≥3 parallel 1080
 ## 6. Testing
 
 - Driver level: `tools/diag/mtkvdec-test/build.sh` then `mtkvdec_test <clip> [--flush-at N] [--threads N]
-  [--realtime FPS] [--dump F]` on the phone (elementary streams in `/tmp/furifox-probe`).
+  [--realtime FPS] [--dump F]` on the phone (elementary streams in `/tmp/sorrel-probe`).
 - Browser level: `bench/suites/video/make_clips.sh` (60 s clips) → `hwdec_matrix.sh` (HW vs SW, same build,
   fresh profile, whole-tree CPU, dropped frames) → results in `docs/MEASUREMENTS.md`.
 - Visual: `--dump` + `tools/diag/yuvdump2png.py`.

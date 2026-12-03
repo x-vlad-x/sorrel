@@ -57,7 +57,7 @@ Measured facts on the device (2026-11-28, see research reports):
    UFO. The MDP tile→linear converter stays root-only, so de-tiling remains ours. Remaining items:
    DQBUF latency under real-time feeding, ION cached vs uncached. Option D (Codec2 bridge) is no
    longer needed as a fallback.
-   Decision on the property: Furifox sets `vendor.mtk.vdec.frame.layout.mode=0` itself when its
+   Decision on the property: Sorrel sets `vendor.mtk.vdec.frame.layout.mode=0` itself when its
    V4L2 decoder is first used (and only on this platform: guard on `/dev/video*` driver name
    `mtk-vcodec-dec` + presence of `/usr/bin/setprop`/libandroid-properties), because the property
    is global and non-persistent and a system-wide default change belongs to FuriLabs, not to a
@@ -91,7 +91,7 @@ Measured facts on the device (2026-11-28, see research reports):
 
 - `media.hardware-video-decoding.*`, `media.ffvpx.enabled=false` (VP8/VP9 via system FFmpeg) and a
   system `libavcodec` with v4l2m2m (Debian `libavcodec63`, FFmpeg 9.0.2 on the phone) become part of
-  the Furifox runtime requirements; packaging must depend on it.
+  the Sorrel runtime requirements; packaging must depend on it.
 - `WEBRENDER_COMPOSITOR` (native Wayland compositor) and the Wayland GPU process stay unavailable
   regardless of video work: they need `zwp_linux_dmabuf_v1`, which phoc/hwcomposer does not offer.
   WebRender keeps rendering in the parent process through an EGL window surface. This is a separate

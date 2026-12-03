@@ -1,4 +1,4 @@
-# Contributing to Furifox
+# Contributing to Sorrel
 
 Bug reports and fixes are always welcome. For a new feature or a new patch against Firefox, open an
 issue first and describe the problem and how you would measure the improvement. Report security
@@ -6,7 +6,7 @@ problems as described in [SECURITY.md](SECURITY.md), not in a public issue.
 
 ## Principles
 
-- **Measure, then claim.** A change that is meant to make Furifox faster or lighter comes with
+- **Measure, then claim.** A change that is meant to make Sorrel faster or lighter comes with
   measurements on the phone, before and after, made with the scripts in `bench/` or `tests/`.
   Results go to [docs/MEASUREMENTS.md](docs/MEASUREMENTS.md).
 - **Security is not traded for speed.** No change may weaken Fission, the content or decoder sandboxes,
@@ -23,18 +23,18 @@ See [docs/BUILDING.md](docs/BUILDING.md). Before sending a change, run the tests
 phone, at least:
 
 ```bash
-SMOKE_MOBILE=1 tests/smoke/smoke_phone.sh /usr/lib/furifox/furifox
-tests/video/run_scenarios.sh /usr/lib/furifox/furifox
+SMOKE_MOBILE=1 tests/smoke/smoke_phone.sh /usr/lib/sorrel/sorrel
+tests/video/run_scenarios.sh /usr/lib/sorrel/sorrel
 ```
 
-The tests use throw-away profiles below `/tmp/furifox-test` and never touch your own profiles.
+The tests use throw-away profiles below `/tmp/sorrel-test` and never touch your own profiles.
 
 ## Changes to Firefox
 
 Firefox patches live in [`patches/firefox/`](patches/firefox) and are generated from commits on the
-`furifox-161` branch of a Firefox checkout by `build/scripts/export-patches.sh`; do not edit the
+`sorrel-161` branch of a Firefox checkout by `build/scripts/export-patches.sh`; do not edit the
 `.patch` files by hand. A commit on that branch has the subject
-`Bug furifox-<area>-<n> - <summary>. r?` and a body with these parts:
+`Bug sorrel-<area>-<n> - <summary>. r?` and a body with these parts:
 
 - **Why**: the problem, with numbers when there are any.
 - **What**: what the patch changes.
@@ -59,5 +59,6 @@ and how it was checked. Keep each commit to one change. Add user-visible changes
 
 ## Licence
 
-Furifox is licensed under the Mozilla Public License 2.0, like Firefox. By contributing you agree
-that your contribution is licensed under the same terms. Artwork in `branding/` is CC BY-SA 4.0.
+Sorrel is licensed under the Mozilla Public License 2.0, like Firefox. By contributing you agree
+that your contribution is licensed under the same terms. Artwork in `branding/` is CC BY-SA 4.0;
+see [docs/BRANDING.md](docs/BRANDING.md) for how the name and the artwork may be used.

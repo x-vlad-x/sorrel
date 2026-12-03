@@ -6,8 +6,9 @@
 
 ## Context
 
-Furifox is a Firefox derivative for the FuriPhone FLX1s and FLX1s+ (FuriOS, Debian-based, Phosh/Wayland,
-MT6877 with a Mali-G68 driven through libhybris). The project's goals require
+Sorrel (called Furifox until D30) is a browser built from the Firefox source code for the FuriPhone
+FLX1s and FLX1s+ (FuriOS, Debian-based, Phosh/Wayland, MT6877 with a Mali-G68 driven through
+libhybris). The project's goals require
 that we do not build on an outdated base and that the work most relevant to this device — Wayland
 widget code, WebRender, DMABuf/V4L2 media paths, mobile/touch UI — tracks upstream closely.
 
@@ -28,7 +29,7 @@ Facts that constrain the choice (see research reports):
 
 1. **Base:** `mozilla-release`, currently version **161**. The working tag is
    `FIREFOX_RELEASE_161_BASE`; stable builds move to `FIREFOX_161_0_RELEASE` / dot-release tags as
-   they appear. Furifox follows the release train every 4 weeks (next: 162).
+   they appear. Sorrel follows the release train every 4 weeks (next: 162).
 2. **Fallback:** ESR 153. All patches must be kept applicable (possibly with a separate `series-esr`)
    to ESR 153 so that we can retreat to it if release rebases become too costly or an ESR-only
    requirement (e.g. distro packaging policy) appears.
@@ -46,12 +47,12 @@ Facts that constrain the choice (see research reports):
   (rustc/cbindgen/clang minimums) — `build/scripts/env.sh` and the `mach bootstrap` step must be
   re-validated on each bump; perf baselines must be re-measured per major version (`docs/MEASUREMENTS.md`
   keeps results per version).
-- The Debian package name stays `furifox` (co-installable with system `firefox`); the version string
-  is `<upstream>+furifox<N>` (packaging ADR to follow).
+- The Debian package has its own name (`furifox` at first, `sorrel` after D30; co-installable with the
+  system `firefox`); the version string is `<upstream>-0<name><N>`, for example `161.0-0furifox9`.
 
 ## Verification
 
 - `git -C src/firefox tag | grep FIREFOX_RELEASE_161_BASE` resolves once the clone finishes.
-- First cross-build of the untouched tag with `build/mozconfigs/furifox-aarch64.mozconfig` produces a
-  binary that starts on the device from `~/furifox-test/` (no system changes). If that fails for
+- First cross-build of the untouched tag with `build/mozconfigs/sorrel-aarch64.mozconfig` produces a
+  binary that starts on the device from `~/sorrel-test/` (no system changes). If that fails for
   toolchain reasons that ESR 153 would not have, this ADR is revisited.

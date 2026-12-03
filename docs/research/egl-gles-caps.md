@@ -237,7 +237,7 @@ that is a capture interface, not a client-import interface.
 | H-C | FFmpeg `*_v4l2m2m` with MMAP `NV12` capture buffers and CPU copies into Firefox's existing software-frame upload path (no zero-copy) | **blocked** until the decoder produces any frame at all: capture-buffer setup fails for FFmpeg and GStreamer, and the driver never reports a picture size to the custom client | `decode-smoke.txt`, `dec_h264_720p.txt`, `v4l2buftest.txt` |
 | H-D (new) | Vulkan dma-buf import on the hybris Mali ICD could consume decoder buffers | **open**: extensions advertised (`VK_EXT_external_memory_dma_buf`, `VK_EXT_image_drm_format_modifier`), but no dma-buf source exists today and Firefox has no Vulkan compositor path | `vk_hybris.txt` l.89-90 |
 
-### 5.4 Practical consequences for the Furifox build
+### 5.4 Practical consequences for the Furifox (now Sorrel) build
 
 1. Keep WebRender HW on the hybris GLES path; do not enable `widget.dmabuf.*` / VA-API / `media.ffmpeg.vaapi.enabled`
    (no VA driver, no dma-buf import).

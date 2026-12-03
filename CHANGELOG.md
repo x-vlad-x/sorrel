@@ -1,8 +1,24 @@
 # Changelog
 
-Versions are those of the Debian package: the Firefox version, then the Furifox revision.
+Versions are those of the Debian package: the Firefox version, then the package revision.
 
 ## Unreleased
+
+### Renamed to Sorrel
+
+Furifox is now called Sorrel: an independent web browser for the FuriPhone FLX1s, built from the
+Mozilla Firefox source code. Not affiliated with Mozilla or FuriLabs. The new name follows Mozilla's
+trademark guidance for builds made from the Firefox source code.
+
+- New name and a new icon: a sorrel leaf on an enamel tile. The application, its window and its
+  launcher entry are called Sorrel, and `sorrel --version` prints "Sorrel 161.0".
+- The package is now `sorrel`, installed in `/usr/lib/sorrel` and started as `sorrel`. The
+  transitional package `furifox` upgrades an existing installation to `sorrel`.
+- Your profile moves automatically: on the first start the launcher moves the Furifox profile to the
+  Sorrel profile directory, once. Set `SORREL_NO_MIGRATE=1` to skip the move.
+- The switches of the phone interface keep their values: they are migrated once from
+  `furifox.mobile-ui.*` to `mobile-ui.*`. The Settings card is now called "Sorrel mobile interface".
+- The PWAsForFirefox helper is now `sorrel-pwa-runtime`.
 
 ## 161.0-0furifox9 – first public build
 

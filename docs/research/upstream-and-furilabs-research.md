@@ -1,4 +1,4 @@
-# Furifox research: FuriLabs Firefox stack and upstream HW acceleration on Linux/ARM
+# Furifox (now Sorrel) research: FuriLabs Firefox stack and upstream HW acceleration on Linux/ARM
 
 Date: 2026-11-28. Target: FuriPhone FLX1s and FLX1s+ (MediaTek MT6877 "Dimensity 900", Mali-G68 MC4, kernel 4.19.325-furiphone-radon, FuriOS "forky", Phosh/phoc on Wayland).
 
