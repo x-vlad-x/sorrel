@@ -12,7 +12,7 @@ Where the name needs explaining, use this descriptor and disclaimer:
 
 ## Why the name changed
 
-The project was first published as Furifox. Mozilla's trademark guidance does
+The project was called Furifox before its first public release. Mozilla's trademark guidance does
 not allow a modified build to use the Firefox name or logo as its own brand, and a "-fox" name or
 fox imagery suggests a Mozilla product; "Furi-" in turn suggested a FuriLabs product. Sorrel is
 unrelated to both. See [D30](DECISIONS.md#d30-rename-to-sorrel).

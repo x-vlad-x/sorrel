@@ -4,25 +4,10 @@ Versions are those of the Debian package: the Firefox version, then the package 
 
 ## Unreleased
 
-### Renamed to Sorrel
+## 161.0-1 – first public release
 
-Furifox is now called Sorrel: an independent web browser for the FuriPhone FLX1s, built from the
-Mozilla Firefox source code. Not affiliated with Mozilla or FuriLabs. The new name follows Mozilla's
-trademark guidance for builds made from the Firefox source code.
-
-- New name and a new icon: a sorrel leaf on an enamel tile. The application, its window and its
-  launcher entry are called Sorrel, and `sorrel --version` prints "Sorrel 161.0".
-- The package is now `sorrel`, installed in `/usr/lib/sorrel` and started as `sorrel`. The
-  transitional package `furifox` upgrades an existing installation to `sorrel`.
-- Your profile moves automatically: on the first start the launcher moves the Furifox profile to the
-  Sorrel profile directory, once. Set `SORREL_NO_MIGRATE=1` to skip the move.
-- The switches of the phone interface keep their values: they are migrated once from
-  `furifox.mobile-ui.*` to `mobile-ui.*`. The Settings card is now called "Sorrel mobile interface".
-- The PWAsForFirefox helper is now `sorrel-pwa-runtime`.
-
-## 161.0-0furifox9 – first public build
-
-The first public build of Furifox, based on Firefox 161.0.
+The first public release, based on Firefox 161.0. Sorrel is an independent web browser for the
+FuriPhone FLX1s, built from the Mozilla Firefox source code. Not affiliated with Mozilla or FuriLabs.
 
 - Videos in H.264, HEVC, VP9 and VP8 are decoded by the phone's MediaTek hardware decoder inside
   Firefox's sandboxed decoder process. A 1080p30 H.264 video costs 0.86 cores instead of 1.53, and
@@ -43,6 +28,20 @@ The first public build of Furifox, based on Firefox 161.0.
   menu, library, gestures, and settings laid out for a narrow screen. Firefox's own panels open
   above the toolbar, so permission prompts and extension popups stay on screen.
 - 40 languages, following the language of the system.
-- Furifox can be the runtime of PWAsForFirefox web apps (`furifox-pwa-runtime link`).
+- Sorrel can be the runtime of PWAsForFirefox web apps (`sorrel-pwa-runtime link`).
 - No telemetry uploads, no studies, no data submission.
 - Installs next to the system Firefox, with its own profile directory.
+
+### From Furifox
+
+Builds made before the first release were called Furifox (up to `161.0-0furifox9`). The name was
+changed to follow Mozilla's trademark guidance for builds made from the Firefox source code.
+
+- The package is now `sorrel`, installed in `/usr/lib/sorrel` and started as `sorrel`. The
+  transitional package `furifox` upgrades an existing installation to `sorrel`.
+- The profile moves automatically: on the first start the launcher moves the Furifox profile to the
+  Sorrel profile directory, once. Set `SORREL_NO_MIGRATE=1` to skip the move.
+- The switches of the phone interface keep their values: they are migrated once from
+  `furifox.mobile-ui.*` to `mobile-ui.*`.
+- The PWAsForFirefox helper is now `sorrel-pwa-runtime`; web apps linked to Furifox are switched
+  over on the first start.

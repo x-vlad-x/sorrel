@@ -90,7 +90,7 @@ function uiPackage() {
   return null;
 }
 
-// Profiles from the releases published as Furifox keep the shell's switches under the old branch
+// Profiles from the builds made as Furifox keep the shell's switches under the old branch
 // "furifox.mobile-ui.". They are carried over here, in the loader and not in the shell, because
 // uiPackage() reads legacy-mcf before the shell is imported: users who chose mcf never load the
 // shell, so a migration there would silently switch them back. The old names must stay spelled

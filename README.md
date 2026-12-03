@@ -27,8 +27,8 @@ was measured on the phone with the scripts in this repository.
 > Sorrel is an independent project. It is not an official Firefox build and is not affiliated with
 > Mozilla or FuriLabs. Firefox is a trademark of the Mozilla Foundation.
 >
-> Sorrel was previously called Furifox. Existing installations are moved to the new name
-> automatically, see [Updating from Furifox](#updating-from-furifox).
+> Builds made before the first release were called Furifox. Their installations and profiles move
+> to Sorrel automatically, see [Updating from Furifox](#updating-from-furifox).
 
 ## Supported systems
 

@@ -3,7 +3,7 @@
 This is the measurement log for Sorrel on a FuriPhone FLX1s+ (FuriOS/Phosh; MediaTek hardware video
 decoder exposed as `MtkV4l2`, Mali GPU driver used through libhybris, 90 Hz panel). All numbers come
 from one phone and should be read as indicative for that device, not as general results. All
-measurements up to 2026-11-30 were made on builds published as Furifox (now Sorrel, see D30); their
+measurements up to 2026-11-30 were made on builds named Furifox (now Sorrel, see D30); their
 build and package names are kept as they were.
 
 Conventions:
