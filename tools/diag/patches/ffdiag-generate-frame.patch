@@ -1,0 +1,64 @@
+# Diagnostic only (never in series): profiler markers showing why WebRender frames are generated
+# (FFDIAG gen/fast/will/in=RenderReasons, sched=, setwill, after-scene-build). Apply with git apply,
+# build, deploy-test.sh, then tools/diag/frame_probe.sh URL SECS OUT '~/sorrel-test/sorrel/sorrel'.
+diff --git a/gfx/layers/wr/AsyncImagePipelineManager.cpp b/gfx/layers/wr/AsyncImagePipelineManager.cpp
+index ad74fb947818..9b6f06508bbe 100644
+--- a/gfx/layers/wr/AsyncImagePipelineManager.cpp
++++ b/gfx/layers/wr/AsyncImagePipelineManager.cpp
+@@ -3,6 +3,7 @@
+  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+ 
+ #include "AsyncImagePipelineManager.h"
++#include "mozilla/ProfilerMarkers.h"
+ 
+ #include <algorithm>
+ #include <iterator>
+@@ -88,6 +89,7 @@ wr::ExternalImageId AsyncImagePipelineManager::GetNextExternalImageId() {
+ }
+ 
+ void AsyncImagePipelineManager::SetWillGenerateFrame() {
++  PROFILER_MARKER_UNTYPED("FFDIAG setwill", GRAPHICS);
+   MOZ_RELEASE_ASSERT(CompositorThreadHolder::IsInCompositorThread());
+ 
+   mWillGenerateFrame = true;
+diff --git a/gfx/layers/wr/WebRenderBridgeParent.cpp b/gfx/layers/wr/WebRenderBridgeParent.cpp
+index a000b17dd9a9..5664e4bec869 100644
+--- a/gfx/layers/wr/WebRenderBridgeParent.cpp
++++ b/gfx/layers/wr/WebRenderBridgeParent.cpp
+@@ -2912,11 +2912,20 @@ void WebRenderBridgeParent::MaybeGenerateFrame(VsyncId aId,
+   }
+ 
+   bool generateFrame = !fastTxn.IsEmpty() || aForceGenerateFrame;
++  const bool sorrelDiagFast = !fastTxn.IsEmpty();
++  const wr::RenderReasons sorrelDiagIn = aReasons;
+ 
++  bool sorrelDiagWill = false;
+   if (mLateInit->mAsyncImageManager->GetAndResetWillGenerateFrame()) {
+     aReasons |= wr::RenderReasons::ASYNC_IMAGE;
+     generateFrame = true;
++    sorrelDiagWill = true;
+   }
++  PROFILER_MARKER_UNTYPED(
++      nsPrintfCString("FFDIAG gen=%d fast=%d will=%d in=0x%x", generateFrame,
++                      sorrelDiagFast, sorrelDiagWill,
++                      unsigned(sorrelDiagIn._0)),
++      GRAPHICS);
+ 
+   if (!generateFrame) {
+     // Could skip generating frame now.
+@@ -3000,6 +3009,7 @@ void WebRenderBridgeParent::ScheduleFrameAfterSceneBuild(
+   }
+ 
+   mLateInit->mAsyncImageManager->SetWillGenerateFrame();
++  PROFILER_MARKER_UNTYPED("FFDIAG after-scene-build", GRAPHICS);
+ 
+   // If the scheduler has a composite more recent than our last composite (which
+   // we missed), and we're within the threshold ms of the last vsync, then
+@@ -3166,6 +3176,7 @@ LayersId WebRenderBridgeParent::GetLayersId() const {
+ }
+ 
+ void WebRenderBridgeParent::ScheduleGenerateFrame(wr::RenderReasons aReasons) {
++  PROFILER_MARKER_UNTYPED(nsPrintfCString("FFDIAG sched=0x%x", unsigned(aReasons._0)), GRAPHICS);
+   if (mLateInit->mCompositorScheduler) {
+     mLateInit->mAsyncImageManager->SetWillGenerateFrame();
+     mLateInit->mCompositorScheduler->ScheduleComposition(aReasons);

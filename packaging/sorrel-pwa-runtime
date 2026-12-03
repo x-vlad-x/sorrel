@@ -1,0 +1,124 @@
+#!/bin/bash
+# sorrel-pwa-runtime — use Sorrel as the runtime of PWAsForFirefox (firefoxpwa) web apps (D24).
+# Installed by the sorrel .deb as /usr/lib/sorrel/sorrel-pwa-runtime (+ /usr/bin). Run as the user.
+#
+#   sorrel-pwa-runtime status           which runtime the web apps use
+#   sorrel-pwa-runtime link             switch the web apps to Sorrel
+#   sorrel-pwa-runtime unlink           switch back (restores the previous runtime)
+#
+# firefoxpwa keeps ONE runtime for all web apps in $FFPWA_USERDATA/runtime (default
+# ${XDG_DATA_HOME:-~/.local/share}/firefoxpwa/runtime), normally a downloaded Mozilla Firefox. `link`
+# moves that directory aside to runtime.before-sorrel (nothing is deleted) and creates a runtime
+# made of symlinks to /usr/lib/sorrel, so package updates reach the web apps immediately. Web app
+# profiles, sites and desktop entries are not touched; Sorrel's autoconfig loads firefoxpwa's
+# runtime chrome for web app profiles (config/autoconfig/mobile-ui-autoconfig.js), together with
+# the mobile UI. `unlink` removes the Sorrel runtime and moves the previous one back.
+# A runtime linked to another application dir (SORREL_APP_DIR) is re-pointed by `link` in place
+# (files that `firefoxpwa runtime patch` copied in stay).
+set -euo pipefail
+APP="${SORREL_APP_DIR:-/usr/lib/sorrel}"
+if [ -z "${FFPWA_USERDATA:-}" ]; then
+  data="${XDG_DATA_HOME:-}"
+  case "$data" in /?*) ;; *) data="$HOME/.local/share";; esac
+  FFPWA_USERDATA="$data/firefoxpwa"
+fi
+USERDATA="$FFPWA_USERDATA"
+case "$USERDATA" in /?*) ;; *) echo "FFPWA_USERDATA must be an absolute path: $USERDATA" >&2; exit 1;; esac
+RT="$USERDATA/runtime"
+BACKUP="$USERDATA/runtime.before-sorrel"
+MARK=.sorrel-runtime
+
+exists() { [ -e "$1" ] || [ -L "$1" ]; }
+is_ours() { [ -d "$RT" ] && [ ! -L "$RT" ] && [ -f "$RT/$MARK" ]; }
+# ours, but linked to another application dir
+is_stale() {
+  [ "$(readlink "$RT/firefox" 2>/dev/null)" != "$APP/sorrel" ] && return 0
+  [ "$(readlink "$RT/application.ini" 2>/dev/null)" != "$APP/application.ini" ]
+}
+# the previous runtime, if one was moved aside
+backup_dir() {
+  if exists "$BACKUP"; then echo "$BACKUP"; fi
+}
+# A web app runs from the runtime if a process of ours was started from a path below it.
+running() {
+  local p
+  for p in $(pgrep -u "$(id -u)" -x 'firefox|firefox-bin|sorrel|sorrel-bin'); do
+    case "$(tr '\0' '\n' < "/proc/$p/cmdline" 2>/dev/null | head -1)" in "$RT"/*) return 0;; esac
+    case "$(readlink "/proc/$p/exe" 2>/dev/null)" in "$RT"/*) return 0;; esac
+  done
+  return 1
+}
+# atomic replacement of one symlink
+relink_one() {
+  ln -s -- "$1" "$2.new.$$"
+  mv -T -- "$2.new.$$" "$2"
+}
+
+case "${1:-status}" in
+status)
+  if is_ours; then
+    echo "web apps use Sorrel ($(readlink "$RT/firefox"))"
+    if is_stale; then echo "the runtime still points to the old location; update it with: sorrel-pwa-runtime link"; fi
+  elif exists "$RT"; then
+    echo "web apps use another runtime: $RT ($(sed -n 's/^Version=//p' "$RT/application.ini" 2>/dev/null | head -1))"
+  else
+    echo "no firefoxpwa runtime in $RT"
+  fi
+  b=$(backup_dir)
+  if [ -n "$b" ]; then echo "previous runtime kept in $b"; fi
+  ;;
+link)
+  [ -x "$APP/sorrel" ] || { echo "Sorrel is not installed in $APP" >&2; exit 1; }
+  if is_ours; then
+    if ! is_stale; then echo "already linked"; exit 0; fi
+    if running; then echo "a web app is running; close all web apps first" >&2; exit 1; fi
+    # Runtime linked to another application dir: re-point the symlinks, keep everything else.
+    relink_one "$APP/sorrel" "$RT/firefox"
+    relink_one "$APP/sorrel" "$RT/firefox-bin"
+    relink_one "$APP/application.ini" "$RT/application.ini"
+    echo "sorrel runtime: symlinks to $APP; created by sorrel-pwa-runtime link" > "$RT/$MARK"
+    echo "web apps now use Sorrel (runtime updated to $APP); undo with: sorrel-pwa-runtime unlink"
+    exit 0
+  fi
+  if running; then echo "a web app is running; close all web apps first" >&2; exit 1; fi
+  mkdir -p -- "$USERDATA"
+  NEW="$RT.new.$$"
+  moved=0
+  # On any failure the previous runtime goes back in place.
+  trap 'rm -f -- "$NEW"/* "$NEW/$MARK"; rmdir -- "$NEW" 2>/dev/null; if [ $moved = 1 ] && ! exists "$RT"; then mv -T -- "$BACKUP" "$RT"; fi' EXIT
+  if exists "$RT"; then
+    if exists "$BACKUP"; then
+      echo "$BACKUP exists; remove or restore it first" >&2; exit 1
+    fi
+    mv -T -- "$RT" "$BACKUP"; moved=1
+  fi
+  mkdir -- "$NEW"
+  # firefoxpwa starts runtime/firefox and reads the version from runtime/application.ini.
+  ln -s -- "$APP/sorrel" "$NEW/firefox"
+  ln -s -- "$APP/sorrel" "$NEW/firefox-bin"
+  ln -s -- "$APP/application.ini" "$NEW/application.ini"
+  echo "sorrel runtime: symlinks to $APP; created by sorrel-pwa-runtime link" > "$NEW/$MARK"
+  mv -T -- "$NEW" "$RT"
+  trap - EXIT
+  echo "web apps now use Sorrel; undo with: sorrel-pwa-runtime unlink"
+  ;;
+unlink)
+  is_ours || { echo "the runtime is not Sorrel's; nothing to do" >&2; exit 1; }
+  if running; then echo "a web app is running; close all web apps first" >&2; exit 1; fi
+  # Remove exactly what `link` created and what `firefoxpwa runtime patch` copies in
+  # (_autoconfig.cfg, defaults/pref/autoconfig.js); anything else stays and rmdir fails loudly.
+  rm -f -- "$RT/firefox" "$RT/firefox-bin" "$RT/application.ini" "$RT/_autoconfig.cfg" \
+           "$RT/defaults/pref/autoconfig.js" "$RT/$MARK"
+  rmdir -- "$RT/defaults/pref" "$RT/defaults" 2>/dev/null || true
+  rmdir -- "$RT" || { echo "unexpected files left in $RT; not removed" >&2; exit 1; }
+  b=$(backup_dir)
+  if [ -n "$b" ]; then
+    mv -T -- "$b" "$RT"
+    echo "previous runtime restored"
+  else
+    echo "Sorrel runtime removed (there was no previous runtime)"
+  fi
+  ;;
+*)
+  sed -n '4,7p' "$0"; exit 1;;
+esac

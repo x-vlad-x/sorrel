@@ -1,0 +1,8 @@
+# Sorrel DEVELOPMENT build: the release configuration without LTO, for fast incremental
+# compile/link cycles (the release config links libxul with cross-language ThinLTO, minutes per
+# link). Same ISA flags and Rust as release. Separate objdir:
+#   source build/scripts/env.sh
+#   SORREL_OBJDIR=$SORREL_WORK/obj-aarch64-sorrel-dev MOZCONFIG=$SORREL_WORK/mozconfig-dev mach build
+# Never package/measure performance from this objdir (release numbers come from the LTO build).
+. "$SORREL_ROOT/build/mozconfigs/sorrel-aarch64.mozconfig"
+ac_add_options --disable-lto

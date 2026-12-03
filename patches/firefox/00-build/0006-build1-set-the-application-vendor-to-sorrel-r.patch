@@ -1,0 +1,36 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 19:53:31 +0100
+Subject: [PATCH] Bug sorrel-build-1 - Set the application vendor to Sorrel. r?
+
+Why: MOZ_APP_VENDOR is printed first by --version ("Mozilla Sorrel 161.0")
+and forms the MPRIS player identity, which suggests that Mozilla publishes
+this build. Every established Firefox fork sets its own vendor.
+
+What: the vendor imply_option in browser/moz.configure becomes "Sorrel".
+The mozconfig cannot override it (imply_option only). The vendor is also the
+first component of the profile root on Linux, which becomes
+$XDG_CONFIG_HOME/sorrel/sorrel (with --with-app-basename=Sorrel); moving an
+existing profile there is done by the distribution's launcher, not here.
+Native messaging, PKCS#11, D-Bus remoting, the Wayland app id, the
+User-Agent and about:support do not depend on the vendor.
+
+Upstream status: not applicable (downstream identity).
+Rebase risk: low; one line next to MOZ_APP_ID.
+---
+ browser/moz.configure | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/browser/moz.configure b/browser/moz.configure
+index 8979a2e4e8d92e9aa4478c397cf4891211608f24..5574941080a07e9e44215ae4fa66e99f196a7fb4 100644
+--- a/browser/moz.configure
++++ b/browser/moz.configure
+@@ -11,7 +11,7 @@ imply_option("MOZ_NORMANDY", True)
+ imply_option("MOZ_PROFILE_MIGRATOR", True)
+ 
+ 
+-imply_option("MOZ_APP_VENDOR", "Mozilla")
++imply_option("MOZ_APP_VENDOR", "Sorrel")
+ imply_option("MOZ_APP_ID", "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}")
+ # Include the DevTools client, not just the server (which is the default)
+ imply_option("MOZ_DEVTOOLS", "all")

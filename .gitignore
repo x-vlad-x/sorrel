@@ -1,0 +1,38 @@
+# Firefox source tree and build outputs: huge, they live outside the repository
+/src/
+/obj-*/
+/build/out/
+/build/cache
+/build/sysroot/out/
+/build/sysroot/*.tar*
+/dist/
+
+# Packages and release archives
+*.deb
+*.ddeb
+*.changes
+*.buildinfo
+*.dsc
+*.tar.xz
+*.tar.gz
+*.tar.zst
+
+# Raw measurement data: large traces and profiles, only summaries are committed
+/bench/results/raw/
+*.profile.json
+*.perf.data
+perf.data*
+
+# Files pulled from the phone for analysis: they may contain proprietary vendor blobs
+/hw/blobs/
+/tools/diag/captures/
+
+# Editors and tooling
+.vscode/
+.idea/
+*.swp
+.DS_Store
+__pycache__/
+*.pyc
+node_modules/
+.venv/

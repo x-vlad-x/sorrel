@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<!-- Sorrel PGO training corpus, part 2 (D23; part 1 is Mozilla's build/pgo/index.html).
+     Served by pgo_server.py as http://127.0.0.1:8888/sorrel/sorrel-corpus.html; opens the
+     phone-typical workloads one after another and quits through the Quitter add-on:
+     hardware video (MtkV4l2 PDM in RDD + compositor), software video, seeking, the self-scrolling
+     image feed and a CSS animation. The items live on the phone's own loopback server
+     (127.0.0.1:8077 = /tmp/sorrel-probe: clips from bench/suites/video/make_clips.sh, the feed from
+     bench/suites/page/make_scroll_page.sh). Durations are generous: the instrumented build is
+     about twice as slow. MPL-2.0. -->
+<meta charset="utf-8">
+<title>sorrel pgo corpus</title>
+<body>
+<script>
+  /* global Quitter */
+  const P = "http://127.0.0.1:8077/";
+  const items = [
+    [P + "scroll/index.html", 40],
+    [P + "b11-anim.html", 15],
+    [P + "clips/h264_1080p30_60s.mp4", 30],
+    [P + "clips/h264_1080p60_60s.mp4", 15],
+    [P + "clips/h264_2160p30_60s.mp4", 15],
+    [P + "clips/h264_720p30_60s.mp4", 10],
+    [P + "clips/h264_1080x1920p30_60s.mp4", 10],
+    [P + "clips/vp9_1080p30_60s.webm", 20],
+    [P + "clips/hevc_1080p30_60s.mp4", 10],
+    [P + "clips/vp8_720p30_60s.webm", 15],
+    [P + "sorrel-scenarios.html#seek", 25],
+    [P + "scroll/index.html", 20],
+  ];
+  // This page sits in a background tab while items run; timers of background tabs are throttled,
+  // worker timers are not.
+  const timer = new Worker(URL.createObjectURL(new Blob(
+    ["onmessage = e => setTimeout(() => postMessage(0), e.data);"], { type: "text/javascript" })));
+  const sleep = s => new Promise(r => { timer.onmessage = r; timer.postMessage(s * 1000); });
+  window.onload = async () => {
+    for (const [url, secs] of items) {
+      document.title = url;
+      const w = window.open(url);
+      await sleep(secs);
+      w.close();
+      await sleep(1);
+    }
+    Quitter.quit();
+  };
+  for (const [url] of items) {
+    document.write(url + "<br>");
+  }
+</script>

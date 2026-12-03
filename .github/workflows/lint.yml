@@ -1,0 +1,17 @@
+# Static checks of the scripts, the launcher and the package metadata (ci/lint.sh).
+# The browser itself is cross-compiled and tested on the phone, outside CI (docs/BUILDING.md).
+name: lint
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends desktop-file-utils appstream
+      - name: Checks
+        run: ci/lint.sh

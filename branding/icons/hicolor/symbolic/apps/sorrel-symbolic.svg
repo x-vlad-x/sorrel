@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">
+  <!-- Sorrel artwork. Copyright (c) 2026 Vladislav Shadiuk, CC BY-SA 4.0 (branding/LICENSE).
+       Original design: a sorrel leaf (Rumex acetosa) inlaid in an enamel tile. Not derived from the
+       Firefox logo; not affiliated with Mozilla or FuriLabs. -->
+  <g fill="#2e3436">
+    <path id="tile" fill-rule="evenodd" d="M 4,3 L 12,3 A 3,3 0 0 1 15,6 L 15,12 A 3,3 0 0 1 12,15 L 4,15 A 3,3 0 0 1 1,12 L 1,6 A 3,3 0 0 1 4,3 Z M 4,5 A 1,1 0 0 0 3,6 L 3,12 A 1,1 0 0 0 4,13 L 12,13 A 1,1 0 0 0 13,12 L 13,6 A 1,1 0 0 0 12,5 Z"/>
+    <path id="leaf-l" d="M 8.00,0.60 C 6.92,2.16 4.88,4.20 4.64,6.36 C 4.52,7.80 4.88,8.88 5.36,9.60 C 4.88,10.32 4.40,11.04 4.04,11.76 C 5.12,11.52 6.32,10.68 7.04,9.84 C 7.40,9.48 7.76,9.12 8.00,8.88 Z"/>
+    <path id="leaf-r" d="M 8.00,0.60 C 9.08,2.16 11.12,4.20 11.36,6.36 C 11.48,7.80 11.12,8.88 10.64,9.60 C 11.12,10.32 11.60,11.04 11.96,11.76 C 10.88,11.52 9.68,10.68 8.96,9.84 C 8.60,9.48 8.24,9.12 8.00,8.88 Z"/>
+    <rect id="stalk" x="7.3" y="8" width="1.4" height="5"/>
+  </g>
+</svg>

@@ -1,0 +1,47 @@
+# Locales packaged into Sorrel (build/scripts/l10n-repack.sh, D27); en-US is always included.
+# One locale code per line, or the single word `all` = every locale of
+# browser/locales/l10n-changesets.json that Mozilla builds for linux64-aarch64 (102 for 161.0).
+# Size (omni.ja is stored uncompressed): ~1.45 MiB installed per locale; all 102 = +145 MiB
+# installed (+15 MiB .tar.xz), this curated set of 40 = ~+57 MiB installed.
+# Curated: Eastern European languages (ru uk be kk), the EU/EEA languages of FuriLabs' main market, the
+# Americas variants, and the largest Asian / Middle-Eastern Firefox locales.
+ru
+uk
+be
+kk
+de
+fr
+es-ES
+it
+pt-BR
+pl
+cs
+en-GB
+zh-CN
+ja
+tr
+nl
+sv-SE
+da
+nb-NO
+fi
+hu
+ro
+el
+bg
+sk
+sl
+hr
+lt
+lv
+et
+pt-PT
+ca
+en-CA
+es-MX
+zh-TW
+ko
+ar
+he
+id
+vi

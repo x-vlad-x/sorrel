@@ -1,0 +1,49 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Sorrel
+Upstream-Contact: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Source: https://github.com/x-vlad-x/sorrel
+Comment: Sorrel is an independent web browser for the FuriPhone FLX1s and FLX1s+ (FuriOS),
+ built from the Mozilla Firefox source code. Firefox and the Firefox logos are trademarks of the
+ Mozilla Foundation. Sorrel is not affiliated with or endorsed by Mozilla or FuriLabs. No
+ Mozilla branding is shipped.
+
+Files: *
+Copyright: Mozilla Foundation and contributors
+License: MPL-2.0
+Comment: Firefox source code, including the Sorrel patches (patches/firefox/*), which are
+ MPL-2.0 as well. Bundled third-party components keep their own licences, listed in
+ about:license of the application (/usr/lib/sorrel/ and omni.ja).
+
+Files: usr/lib/sorrel/browser/chrome/icons/* usr/share/icons/hicolor/*
+Copyright: 2026 Vladislav Shadiuk
+License: CC-BY-SA-4.0
+Comment: Sorrel icon and wordmark artwork (original design, not derived from the Firefox logo).
+ Wordmark glyph outlines from Adwaita Sans (SIL Open Font License 1.1).
+
+Files: usr/lib/sorrel/mobile-ui-autoconfig.js usr/lib/sorrel/defaults/pref/mobile-ui-autoconfig-prefs.js
+ usr/lib/sorrel/defaults/pref/sorrel-l10n-prefs.js usr/lib/sorrel/sorrel-pwa-runtime usr/bin/sorrel
+Copyright: 2026 Vladislav Shadiuk
+License: MPL-2.0
+Comment: Loader of the mobile shell (falls back to mobile-config-firefox, a separate package,
+ MPL-2.0, by postmarketOS / FuriLabs, when mobile-ui.legacy-mcf is set), language
+ preference, PWAsForFirefox runtime switch and launcher.
+
+Files: usr/lib/sorrel/mobile-ui/*
+Copyright: 2026 Vladislav Shadiuk
+ 2022-2025 mobile-config-firefox contributors (modules/UserAgent.sys.mjs: user agent exceptions
+ derived from mobile-config-firefox's UserAgentManager)
+License: MPL-2.0
+Comment: The Sorrel mobile shell (bottom toolbar, tabs tray, menu, gestures, phone-sized settings).
+
+Files: usr/share/metainfo/*
+Copyright: 2026 Vladislav Shadiuk
+License: CC0-1.0
+
+License: MPL-2.0
+ On Debian systems the full text is in /usr/share/common-licenses/MPL-2.0.
+
+License: CC-BY-SA-4.0
+ https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+License: CC0-1.0
+ On Debian systems the full text is in /usr/share/common-licenses/CC0-1.0.

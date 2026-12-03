@@ -1,0 +1,68 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.x_vlad_x.Sorrel</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MPL-2.0</project_license>
+  <name>Sorrel</name>
+  <summary>Web browser for the FuriPhone FLX1s</summary>
+  <developer id="io.github.x_vlad_x">
+    <name>Vladislav Shadiuk</name>
+  </developer>
+  <description>
+    <p>Sorrel, an independent web browser for the FuriPhone FLX1s, built from the Mozilla Firefox source code. Not affiliated with Mozilla or FuriLabs. Firefox is a trademark of the Mozilla Foundation.</p>
+    <p>Sorrel is made for FuriOS (Phosh on Wayland):</p>
+    <ul>
+      <li>Hardware video decoding (H.264, HEVC, VP9, VP8) through the phone's MediaTek decoder</li>
+      <li>A touch interface with a bottom toolbar, a tabs tray, gestures and phone-sized settings</li>
+      <li>Follows the language of the system</li>
+      <li>Can be the runtime of PWAsForFirefox web apps</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">sorrel.desktop</launchable>
+  <screenshots>
+    <screenshot type="default">
+      <caption>A web page with the address bar at the bottom</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/page.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The tab overview</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/tabs.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>The main menu</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/menu.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>Settings</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/settings.png</image>
+    </screenshot>
+    <screenshot>
+      <caption>About Sorrel</caption>
+      <image type="source" width="720" height="1600">https://raw.githubusercontent.com/x-vlad-x/sorrel/main/docs/screenshots/about.png</image>
+    </screenshot>
+  </screenshots>
+  <url type="homepage">https://github.com/x-vlad-x/sorrel</url>
+  <url type="bugtracker">https://github.com/x-vlad-x/sorrel/issues</url>
+  <categories>
+    <category>Network</category>
+    <category>WebBrowser</category>
+  </categories>
+  <keywords>
+    <keyword>browser</keyword>
+    <keyword>web</keyword>
+    <keyword>internet</keyword>
+  </keywords>
+  <provides>
+    <binary>sorrel</binary>
+  </provides>
+  <supports>
+    <control>touch</control>
+  </supports>
+  <recommends>
+    <display_length compare="ge">360</display_length>
+  </recommends>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="161.0" date="2026-11-30"/>
+  </releases>
+</component>

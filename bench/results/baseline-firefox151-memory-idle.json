@@ -1,0 +1,10 @@
+{
+ "resident": 554852352,
+ "residentUnique": 276131840,
+ "residentFast": 552407040,
+ "heapAllocated": 119550688,
+ "heapOverheadFraction": 1200,
+ "vsize": 12012285952,
+ "residentPeak": 623927296,
+ "timestamp": 1795881976869
+}

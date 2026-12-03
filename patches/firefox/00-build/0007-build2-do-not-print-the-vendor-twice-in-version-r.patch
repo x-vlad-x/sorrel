@@ -1,0 +1,44 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Mon, 30 Nov 2026 19:53:37 +0100
+Subject: [PATCH] Bug sorrel-build-2 - Do not print the vendor twice in
+ --version. r?
+
+Why: with the vendor equal to the application name (sorrel-build-1),
+--version and --full-version print "Sorrel Sorrel 161.0".
+
+What: DumpVersion() and DumpFullVersion() skip the vendor when it is the
+same string as the application name. Builds whose vendor differs (Mozilla
+Firefox) print exactly as before.
+
+Upstream status: not filed; only matters for builds whose vendor equals
+their name.
+Rebase risk: low; two conditions in toolkit/xre/nsAppRunner.cpp.
+---
+ toolkit/xre/nsAppRunner.cpp | 6 ++++--
+ 1 file changed, 4 insertions(+), 2 deletions(-)
+
+diff --git a/toolkit/xre/nsAppRunner.cpp b/toolkit/xre/nsAppRunner.cpp
+index acd570a672131c99fe0e8c1903a70b5725f4be95..afe460966c3b568b15a604530476386dbdfaebe9 100644
+--- a/toolkit/xre/nsAppRunner.cpp
++++ b/toolkit/xre/nsAppRunner.cpp
+@@ -2266,7 +2266,8 @@ static void DumpHelp() {
+ }
+ 
+ static inline void DumpVersion() {
+-  if (gAppData->vendor && *gAppData->vendor) {
++  if (gAppData->vendor && *gAppData->vendor &&
++      strcmp(gAppData->vendor, gAppData->name) != 0) {
+     printf("%s ", (const char*)gAppData->vendor);
+   }
+   printf("%s ", (const char*)gAppData->name);
+@@ -2282,7 +2283,8 @@ static inline void DumpVersion() {
+ }
+ 
+ static inline void DumpFullVersion() {
+-  if (gAppData->vendor && *gAppData->vendor) {
++  if (gAppData->vendor && *gAppData->vendor &&
++      strcmp(gAppData->vendor, gAppData->name) != 0) {
+     printf("%s ", (const char*)gAppData->vendor);
+   }
+   printf("%s ", (const char*)gAppData->name);

@@ -1,0 +1,40 @@
+# Sorrel: builder image for creating a Debian forky (Debian 14 testing) arm64
+# sysroot WITHOUT CPU emulation. The image itself is amd64 (native speed on the
+# workstation) and uses mmdebstrap --variant=extract to unpack arm64 .deb files
+# -- the same technique Mozilla uses in taskcluster/scripts/misc/build-sysroot.sh.
+#
+# The same image also carries dpkg-dev/debhelper/binutils-aarch64-linux-gnu so it
+# can later be used to run `dpkg-buildpackage --host-arch=arm64` for repackaging
+# a cross-built Firefox dist tarball into a sorrel .deb (strategy "c").
+#
+# Build:  podman build -t sorrel-sysroot-builder -f build/sysroot/Containerfile build/sysroot
+# Run:    see build-sysroot.sh header.
+#
+# NOTE: debian:forky is a moving target (testing). For a reproducible sysroot,
+# pass SNAPSHOT=YYYYMMDDTHHMMSSZ to build-sysroot.sh (uses snapshot.debian.org),
+# and pin this base image by digest once a known-good one is chosen.
+FROM docker.io/library/debian:forky
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN set -eux; \
+    dpkg --add-architecture arm64; \
+    apt-get update -qq; \
+    apt-get install -y --no-install-recommends \
+        ca-certificates \
+        debian-archive-keyring \
+        mmdebstrap python3 \
+        apt-utils \
+        zstd xz-utils tar \
+        dpkg-dev debhelper fakeroot \
+        binutils-aarch64-linux-gnu binutils-multiarch \
+        file findutils; \
+    apt-get clean; \
+    rm -rf /var/lib/apt/lists/*
+
+COPY build-sysroot.sh /usr/local/bin/build-sysroot.sh
+RUN chmod 0755 /usr/local/bin/build-sysroot.sh
+
+VOLUME ["/out"]
+WORKDIR /work
+ENTRYPOINT ["/usr/local/bin/build-sysroot.sh"]

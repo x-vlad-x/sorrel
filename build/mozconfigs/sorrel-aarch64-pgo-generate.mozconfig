@@ -1,0 +1,12 @@
+# Sorrel PGO step 1: INSTRUMENTED build (cross-language PGO, C++ + Rust; D23).
+# The release configuration plus --enable-profile-generate=cross; LTO is off (instrumented
+# builds cannot be LTO'd). Separate objdir. Never ship or benchmark this build — it is ~2x
+# slower and writes *.profraw files. Full flow: build/scripts/pgo.sh (generate -> train on the
+# phone -> merge -> profile-use release build).
+#   source build/scripts/env.sh
+#   MOZCONFIG=$SORREL_WORK/mozconfig-pgo-generate ./mach build
+unset SORREL_PGO_PROFILE_DIR
+SORREL_OBJDIR="${SORREL_PGOGEN_OBJDIR:-${SORREL_WORK:-$HOME/sorrel-work}/obj-aarch64-sorrel-pgogen}"
+. "$SORREL_ROOT/build/mozconfigs/sorrel-aarch64.mozconfig"
+ac_add_options --disable-lto
+ac_add_options --enable-profile-generate=cross

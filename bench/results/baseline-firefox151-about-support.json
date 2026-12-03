@@ -1,0 +1,1524 @@
+{
+ "application": {
+  "name": "Firefox",
+  "osVersion": "Linux 4.19.325-furiphone-radon #1 SMP PREEMPT FuriOS 14.0 Wed Oct 28 21:50:26 UTC 2026",
+  "version": "151.0.4",
+  "buildID": "20260608154138",
+  "distributionID": "",
+  "userAgent": "Mozilla/5.0 (Android 15; Mobile; rv:151.0) Gecko/151.0 Firefox/151.0",
+  "safeMode": false,
+  "memorySizeBytes": 8041959424,
+  "diskAvailableBytes": 3826540544,
+  "supportURL": "https://support.mozilla.org/1/firefox/151.0.4/Linux/en-US/",
+  "osTheme": "adw-gtk3 / adw-gtk3",
+  "pointingDevices": [],
+  "numTotalWindows": 1,
+  "numFissionWindows": 1,
+  "numRemoteWindows": 1,
+  "fissionAutoStart": true,
+  "fissionDecisionStatus": "enabledByDefault",
+  "remoteAutoStart": true,
+  "policiesStatus": 1,
+  "keyLocationServiceGoogleFound": true,
+  "keySafebrowsingGoogleFound": true,
+  "keyMozillaFound": true
+ },
+ "securitySoftware": {
+  "registeredAntiVirus": "",
+  "registeredAntiSpyware": "",
+  "registeredFirewall": ""
+ },
+ "environmentVariables": {
+  "MOZ_ENABLE_WAYLAND": "1",
+  "GDK_GL": "gles",
+  "MOZ_CRASHREPORTER_DISABLE": "1",
+  "MOZ_LOG": "PlatformDecoderModule:3",
+  "MOZ_LOG_FILE": "/tmp/sorrel-baseline/moz.log",
+  "MOZ_ASSUME_USER_NS": "1",
+  "MOZ_CRASHREPORTER_EVENTS_DIRECTORY": "/tmp/sorrel-baseline/profile/crashes/events",
+  "MOZ_CRASHREPORTER_DATA_DIRECTORY": "~/.config/mozilla/firefox/Crash Reports",
+  "MOZ_CRASHREPORTER_PING_DIRECTORY": "~/.config/mozilla/firefox/Pending Pings",
+  "MOZ_LAUNCHED_CHILD": "",
+  "MOZ_APP_SILENT_START": "",
+  "MOZ_REMOTE_ALLOW_SYSTEM_ACCESS": "1",
+  "XRE_PROFILE_PATH": "",
+  "XRE_PROFILE_LOCAL_PATH": "",
+  "XRE_START_OFFLINE": "",
+  "XRE_BINARY_PATH": "",
+  "XRE_RESTARTED_BY_PROFILE_MANAGER": "",
+  "MOZ_MARIONETTE": "1"
+ },
+ "modifiedPreferences": {
+  "apz.content_response_timeout": 60000,
+  "browser.contentblocking.category": "custom",
+  "browser.search.update": false,
+  "browser.sessionstore.resume_from_crash": false,
+  "browser.startup.homepage_override.mstone": "ignore",
+  "browser.tabs.remote.unloadDelayMs": 0,
+  "browser.tabs.warnOnCloseOtherTabs": false,
+  "browser.tabs.warnOnOpen": false,
+  "browser.toolbars.bookmarks.visibility": "never",
+  "browser.urlbar.quicksuggest.migrationVersion": 7,
+  "browser.urlbar.merino.endpointURL": "",
+  "browser.urlbar.placeholderName": "DuckDuckGo",
+  "browser.urlbar.merino.ohttpRelayURL": "",
+  "browser.urlbar.merino.ohttpConfigURL": "",
+  "dom.disable_open_during_load": false,
+  "dom.file.createInChild": true,
+  "dom.forms.autocomplete.formautofill": true,
+  "dom.input_events.security.minNumTicks": 0,
+  "dom.input_events.security.minTimeElapsedInMS": 0,
+  "dom.ipc.processPriorityManager.enabled": false,
+  "dom.ipc.reportProcessHangs": false,
+  "dom.max_script_run_time": 0,
+  "dom.navigation.navigationRateLimit.count": 0,
+  "dom.permissions.testing.enabled": true,
+  "dom.push.connection.enabled": false,
+  "dom.successive_dialog_time_limit": 0,
+  "extensions.formautofill.addresses.enabled": false,
+  "extensions.formautofill.creditCards.enabled": false,
+  "extensions.lastAppVersion": "151.0.4",
+  "general.useragent.updates.enabled": false,
+  "media.gmp-manager.lastCheck": 1795881917,
+  "media.gmp-manager.buildID": "20260608154138",
+  "media.gmp-manager.lastEmptyCheck": 1795881917,
+  "media.gmp.storage.version.observed": 1,
+  "mousewheel.allow_scrolling_more_than_one_page": true,
+  "network.sntp.pools": "%(server)s",
+  "network.cookie.CHIPS.lastMigrateDatabase": 2,
+  "network.cookie.validation.lastEpoch": 1,
+  "network.dns.disablePrefetch": true,
+  "network.manage-offline-status": false,
+  "network.prefetch-next": false,
+  "privacy.sanitize.pending": "[{\"id\":\"newtab-container\",\"itemsToClear\":[],\"options\":{}}]",
+  "privacy.bounceTrackingProtection.hasMigratedUserActivationData": true,
+  "privacy.trackingprotection.allow_list.baseline.enabled": false,
+  "privacy.trackingprotection.allow_list.convenience.enabled": false,
+  "privacy.trackingprotection.allow_list.hasMigratedCategoryPrefs": true,
+  "privacy.trackingprotection.pbmode.enabled": false,
+  "security.certerrors.mitm.priming.enabled": false,
+  "security.fileuri.strict_origin_policy": false,
+  "security.notification_enable_delay": 0,
+  "security.remote_settings.intermediates.enabled": false,
+  "services.sync.engine.addresses.available": true,
+  "signon.autofillForms": false,
+  "signon.management.page.breach-alerts.enabled": false,
+  "signon.management.page.vulnerable-passwords.enabled": false,
+  "signon.rememberSignons": false
+ },
+ "lockedPreferences": {
+  "dom.private-attribution.submission.enabled": false,
+  "dom.webserial.enabled": false,
+  "fission.autostart.session": true,
+  "media.utility-process.enabled": true
+ },
+ "printingPreferences": {},
+ "media": {
+  "currentAudioBackend": "pulse-rust",
+  "currentMaxAudioChannels": 2,
+  "currentPreferredSampleRate": 48000,
+  "audioOutputDevices": [
+   {
+    "name": "Output",
+    "groupId": "",
+    "vendor": "",
+    "type": 2,
+    "state": 2,
+    "preferred": 15,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 2,
+    "defaultRate": 48000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   },
+   {
+    "name": "Dummy Output",
+    "groupId": "",
+    "vendor": "",
+    "type": 2,
+    "state": 2,
+    "preferred": 0,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 1,
+    "defaultRate": 8000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   }
+  ],
+  "audioInputDevices": [
+   {
+    "name": "Input",
+    "groupId": "",
+    "vendor": "",
+    "type": 1,
+    "state": 2,
+    "preferred": 15,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 2,
+    "defaultRate": 48000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   },
+   {
+    "name": "Monitor of Output",
+    "groupId": "",
+    "vendor": "",
+    "type": 1,
+    "state": 2,
+    "preferred": 0,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 2,
+    "defaultRate": 48000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   },
+   {
+    "name": "Monitor of Dummy Output",
+    "groupId": "",
+    "vendor": "",
+    "type": 1,
+    "state": 2,
+    "preferred": 0,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 1,
+    "defaultRate": 8000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   },
+   {
+    "name": "Null Input",
+    "groupId": "",
+    "vendor": "",
+    "type": 1,
+    "state": 2,
+    "preferred": 0,
+    "supportedFormat": 12336,
+    "defaultFormat": 16,
+    "maxChannels": 1,
+    "defaultRate": 8000,
+    "maxRate": 384000,
+    "minRate": 1,
+    "maxLatency": 0,
+    "minLatency": 0
+   }
+  ],
+  "codecSupportInfo": "H264 SWDEC HWDEC\nVP9 SWDEC HWDEC\nVP8 SWDEC HWDEC\nAV1 SWDEC\nHEVC SWDEC\nAAC SWDEC\nMP3 SWDEC\nOpus SWDEC\nVorbis SWDEC\nFLAC SWDEC\nWave SWDEC"
+ },
+ "accessibility": {
+  "isActive": false,
+  "forceDisabled": 0,
+  "instantiator": ""
+ },
+ "startupCache": {
+  "DiskCachePath": "/tmp/sorrel-baseline/profile/startupCache/startupCache.8.little",
+  "IgnoreDiskCache": false,
+  "FoundDiskCacheOnInit": false,
+  "WroteToDiskCache": false
+ },
+ "libraryVersions": {
+  "NSPR": {
+   "minVersion": "4.38.2",
+   "version": "4.40"
+  },
+  "NSS": {
+   "minVersion": "3.124",
+   "version": "3.129"
+  },
+  "NSSUTIL": {
+   "minVersion": "3.124",
+   "version": "3.129"
+  },
+  "NSSSSL": {
+   "minVersion": "3.124",
+   "version": "3.129"
+  },
+  "NSSSMIME": {
+   "minVersion": "3.124",
+   "version": "3.129"
+  }
+ },
+ "userJS": {
+  "exists": false
+ },
+ "intl": {
+  "localeService": {
+   "requested": [
+    "ru-RU"
+   ],
+   "available": [
+    "en-US"
+   ],
+   "supported": [
+    "en-US"
+   ],
+   "regionalPrefs": [
+    "en-US"
+   ],
+   "defaultLocale": "en-US"
+  },
+  "osPrefs": {
+   "systemLocales": [
+    "ru-RU"
+   ],
+   "regionalPrefsLocales": [
+    "ru-RU"
+   ]
+  }
+ },
+ "contentAnalysis": {
+  "active": false
+ },
+ "crashes": {
+  "submitted": [],
+  "pending": 0
+ },
+ "sandbox": {
+  "hasSeccompBPF": true,
+  "hasSeccompTSync": true,
+  "hasPrivilegedUserNamespaces": true,
+  "hasUserNamespaces": true,
+  "canSandboxContent": true,
+  "canSandboxMedia": true,
+  "syscallLog": [],
+  "contentSandboxLevel": 6,
+  "effectiveContentSandboxLevel": 6
+ },
+ "remoteAgent": {
+  "running": false,
+  "url": ""
+ },
+ "graphics": {
+  "desktopEnvironment": "phosh:gnome",
+  "numTotalWindows": 1,
+  "numAcceleratedWindows": 1,
+  "windowLayerManagerType": "WebRender",
+  "windowLayerManagerRemote": true,
+  "graphicsDevicePixelRatios": [
+   1.7647058823529411
+  ],
+  "adapterDescription": "Mali-G68 MC4",
+  "adapterVendorID": "ARM",
+  "adapterDeviceID": "Mali-G68 MC4",
+  "adapterRAM": 0,
+  "adapterDrivers": "",
+  "driverVendor": "",
+  "driverVersion": "",
+  "driverDate": "",
+  "adapterVendorID2": "",
+  "adapterDeviceID2": "",
+  "isGPU2Active": false,
+  "targetFrameRate": 60,
+  "windowProtocol": "wayland",
+  "supportFontDetermination": "Linux Unknown - VERSION_ID=\"14.0\"\nID=furios",
+  "webgl1Renderer": "ARM -- Mali-G68 MC4",
+  "webgl1Version": "OpenGL ES 3.2 v1.r32p1-01eac0.b8cf1793b1173c0bb23abcfef1974de4",
+  "webgl1DriverExtensions": "GL_EXT_debug_marker GL_ARM_rgba8 GL_ARM_mali_shader_binary GL_OES_depth24 GL_OES_depth_texture GL_OES_depth_texture_cube_map GL_OES_packed_depth_stencil GL_OES_rgb8_rgba8 GL_EXT_read_format_bgra GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_standard_derivatives GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_EGL_image_external_essl3 GL_OES_EGL_sync GL_OES_texture_npot GL_OES_vertex_half_float GL_OES_required_internalformat GL_OES_vertex_array_object GL_OES_mapbuffer GL_EXT_texture_format_BGRA8888 GL_EXT_texture_rg GL_EXT_texture_type_2_10_10_10_REV GL_OES_fbo_render_mipmap GL_OES_element_index_uint GL_EXT_shadow_samplers GL_OES_texture_compression_astc GL_KHR_texture_compression_astc_ldr GL_KHR_texture_compression_astc_hdr GL_KHR_texture_compression_astc_sliced_3d GL_EXT_texture_compression_astc_decode_mode GL_EXT_texture_compression_astc_decode_mode_rgb9e5 GL_KHR_debug GL_EXT_occlusion_query_boolean GL_EXT_disjoint_timer_query GL_EXT_blend_minmax GL_EXT_discard_framebuffer GL_OES_get_program_binary GL_OES_texture_3D GL_EXT_texture_storage GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2 GL_OES_surfaceless_context GL_OES_texture_stencil8 GL_EXT_shader_pixel_local_storage GL_ARM_shader_framebuffer_fetch GL_ARM_shader_framebuffer_fetch_depth_stencil GL_ARM_mali_program_binary GL_EXT_sRGB GL_EXT_sRGB_write_control GL_EXT_texture_sRGB_decode GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_OES_texture_storage_multisample_2d_array GL_OES_shader_image_atomic GL_EXT_robustness GL_EXT_draw_buffers_indexed GL_OES_draw_buffers_indexed GL_EXT_texture_border_clamp GL_OES_texture_border_clamp GL_EXT_texture_cube_map_array GL_OES_texture_cube_map_array GL_OES_sample_variables GL_OES_sample_shading GL_OES_shader_multisample_interpolation GL_EXT_shader_io_blocks GL_OES_shader_io_blocks GL_EXT_tessellation_shader GL_OES_tessellation_shader GL_EXT_primitive_bounding_box GL_OES_primitive_bounding_box GL_EXT_geometry_shader GL_OES_geometry_shader GL_ANDROID_extension_pack_es31a GL_EXT_gpu_shader5 GL_OES_gpu_shader5 GL_EXT_texture_buffer GL_OES_texture_buffer GL_EXT_copy_image GL_OES_copy_image GL_EXT_shader_non_constant_global_initializers GL_EXT_color_buffer_half_float GL_EXT_unpack_subimage GL_EXT_color_buffer_float GL_EXT_float_blend GL_EXT_YUV_target GL_OVR_multiview GL_OVR_multiview2 GL_OVR_multiview_multisampled_render_to_texture GL_KHR_robustness GL_KHR_robust_buffer_access_behavior GL_EXT_draw_elements_base_vertex GL_OES_draw_elements_base_vertex GL_EXT_protected_textures GL_EXT_buffer_storage GL_EXT_external_buffer GL_EXT_EGL_image_array GL_EXT_texture_filter_anisotropic GL_OES_texture_float_linear GL_ARM_texture_unnormalized_coordinates GL_EXT_shader_framebuffer_fetch ",
+  "webgl1Extensions": "ANGLE_instanced_arrays EXT_blend_minmax EXT_color_buffer_half_float EXT_float_blend EXT_sRGB EXT_texture_filter_anisotropic MOZ_debug OES_element_index_uint OES_fbo_render_mipmap OES_standard_derivatives OES_texture_float OES_texture_float_linear OES_texture_half_float OES_texture_half_float_linear OES_vertex_array_object WEBGL_color_buffer_float WEBGL_compressed_texture_astc WEBGL_compressed_texture_etc WEBGL_compressed_texture_etc1 WEBGL_debug_renderer_info WEBGL_debug_shaders WEBGL_depth_texture WEBGL_lose_context",
+  "webgl1WSIInfo": "outOfProcess: false\ninProcess: true\nEGL_VENDOR: Android\nEGL_VERSION: 1.5 Android META-EGL\nEGL_EXTENSIONS: EGL_ANDROID_front_buffer_auto_refresh EGL_ANDROID_get_frame_timestamps EGL_ANDROID_get_native_client_buffer EGL_ANDROID_presentation_time EGL_EXT_surface_CTA861_3_metadata EGL_EXT_surface_SMPTE2086_metadata EGL_KHR_get_all_proc_addresses EGL_KHR_swap_buffers_with_damage EGL_ANDROID_image_native_buffer EGL_ANDROID_native_fence_sync EGL_ANDROID_recordable EGL_EXT_create_context_robustness EGL_EXT_image_gl_colorspace EGL_EXT_pixel_format_float EGL_EXT_yuv_surface EGL_IMG_context_priority EGL_KHR_config_attribs EGL_KHR_create_context EGL_KHR_fence_sync EGL_KHR_gl_colorspace EGL_KHR_gl_renderbuffer_image EGL_KHR_gl_texture_2D_image EGL_KHR_gl_texture_cubemap_image EGL_KHR_image EGL_KHR_image_base EGL_KHR_mutable_render_buffer EGL_KHR_no_config_context EGL_KHR_partial_update EGL_KHR_surfaceless_context EGL_KHR_wait_sync EGL_NV_context_priority_realtime  EGL_HYBRIS_native_buffer2 EGL_HYBRIS_WL_acquire_native_buffer EGL_WL_bind_wayland_display EGL_EXT_swap_buffers_with_damage EGL_WL_create_wayland_buffer_from_image\nEGL_EXTENSIONS(nullptr): EGL_KHR_client_get_all_proc_addresses EGL_EXT_client_extensions EGL_KHR_debug EGL_KHR_platform_android EGL_EXT_platform_wayland EGL_KHR_platform_wayland EGL_EXT_platform_base",
+  "webgl2Renderer": "ARM -- Mali-G68 MC4",
+  "webgl2Version": "OpenGL ES 3.2 v1.r32p1-01eac0.b8cf1793b1173c0bb23abcfef1974de4",
+  "webgl2DriverExtensions": "GL_EXT_debug_marker GL_ARM_rgba8 GL_ARM_mali_shader_binary GL_OES_depth24 GL_OES_depth_texture GL_OES_depth_texture_cube_map GL_OES_packed_depth_stencil GL_OES_rgb8_rgba8 GL_EXT_read_format_bgra GL_OES_compressed_paletted_texture GL_OES_compressed_ETC1_RGB8_texture GL_OES_standard_derivatives GL_OES_EGL_image GL_OES_EGL_image_external GL_OES_EGL_image_external_essl3 GL_OES_EGL_sync GL_OES_texture_npot GL_OES_vertex_half_float GL_OES_required_internalformat GL_OES_vertex_array_object GL_OES_mapbuffer GL_EXT_texture_format_BGRA8888 GL_EXT_texture_rg GL_EXT_texture_type_2_10_10_10_REV GL_OES_fbo_render_mipmap GL_OES_element_index_uint GL_EXT_shadow_samplers GL_OES_texture_compression_astc GL_KHR_texture_compression_astc_ldr GL_KHR_texture_compression_astc_hdr GL_KHR_texture_compression_astc_sliced_3d GL_EXT_texture_compression_astc_decode_mode GL_EXT_texture_compression_astc_decode_mode_rgb9e5 GL_KHR_debug GL_EXT_occlusion_query_boolean GL_EXT_disjoint_timer_query GL_EXT_blend_minmax GL_EXT_discard_framebuffer GL_OES_get_program_binary GL_OES_texture_3D GL_EXT_texture_storage GL_EXT_multisampled_render_to_texture GL_EXT_multisampled_render_to_texture2 GL_OES_surfaceless_context GL_OES_texture_stencil8 GL_EXT_shader_pixel_local_storage GL_ARM_shader_framebuffer_fetch GL_ARM_shader_framebuffer_fetch_depth_stencil GL_ARM_mali_program_binary GL_EXT_sRGB GL_EXT_sRGB_write_control GL_EXT_texture_sRGB_decode GL_EXT_texture_sRGB_R8 GL_EXT_texture_sRGB_RG8 GL_KHR_blend_equation_advanced GL_KHR_blend_equation_advanced_coherent GL_OES_texture_storage_multisample_2d_array GL_OES_shader_image_atomic GL_EXT_robustness GL_EXT_draw_buffers_indexed GL_OES_draw_buffers_indexed GL_EXT_texture_border_clamp GL_OES_texture_border_clamp GL_EXT_texture_cube_map_array GL_OES_texture_cube_map_array GL_OES_sample_variables GL_OES_sample_shading GL_OES_shader_multisample_interpolation GL_EXT_shader_io_blocks GL_OES_shader_io_blocks GL_EXT_tessellation_shader GL_OES_tessellation_shader GL_EXT_primitive_bounding_box GL_OES_primitive_bounding_box GL_EXT_geometry_shader GL_OES_geometry_shader GL_ANDROID_extension_pack_es31a GL_EXT_gpu_shader5 GL_OES_gpu_shader5 GL_EXT_texture_buffer GL_OES_texture_buffer GL_EXT_copy_image GL_OES_copy_image GL_EXT_shader_non_constant_global_initializers GL_EXT_color_buffer_half_float GL_EXT_unpack_subimage GL_EXT_color_buffer_float GL_EXT_float_blend GL_EXT_YUV_target GL_OVR_multiview GL_OVR_multiview2 GL_OVR_multiview_multisampled_render_to_texture GL_KHR_robustness GL_KHR_robust_buffer_access_behavior GL_EXT_draw_elements_base_vertex GL_OES_draw_elements_base_vertex GL_EXT_protected_textures GL_EXT_buffer_storage GL_EXT_external_buffer GL_EXT_EGL_image_array GL_EXT_texture_filter_anisotropic GL_OES_texture_float_linear GL_ARM_texture_unnormalized_coordinates GL_EXT_shader_framebuffer_fetch ",
+  "webgl2Extensions": "EXT_color_buffer_float EXT_float_blend EXT_texture_filter_anisotropic MOZ_debug OES_draw_buffers_indexed OES_texture_float_linear OVR_multiview2 WEBGL_compressed_texture_astc WEBGL_compressed_texture_etc WEBGL_compressed_texture_etc1 WEBGL_debug_renderer_info WEBGL_debug_shaders WEBGL_lose_context",
+  "webgl2WSIInfo": "outOfProcess: false\ninProcess: true\nEGL_VENDOR: Android\nEGL_VERSION: 1.5 Android META-EGL\nEGL_EXTENSIONS: EGL_ANDROID_front_buffer_auto_refresh EGL_ANDROID_get_frame_timestamps EGL_ANDROID_get_native_client_buffer EGL_ANDROID_presentation_time EGL_EXT_surface_CTA861_3_metadata EGL_EXT_surface_SMPTE2086_metadata EGL_KHR_get_all_proc_addresses EGL_KHR_swap_buffers_with_damage EGL_ANDROID_image_native_buffer EGL_ANDROID_native_fence_sync EGL_ANDROID_recordable EGL_EXT_create_context_robustness EGL_EXT_image_gl_colorspace EGL_EXT_pixel_format_float EGL_EXT_yuv_surface EGL_IMG_context_priority EGL_KHR_config_attribs EGL_KHR_create_context EGL_KHR_fence_sync EGL_KHR_gl_colorspace EGL_KHR_gl_renderbuffer_image EGL_KHR_gl_texture_2D_image EGL_KHR_gl_texture_cubemap_image EGL_KHR_image EGL_KHR_image_base EGL_KHR_mutable_render_buffer EGL_KHR_no_config_context EGL_KHR_partial_update EGL_KHR_surfaceless_context EGL_KHR_wait_sync EGL_NV_context_priority_realtime  EGL_HYBRIS_native_buffer2 EGL_HYBRIS_WL_acquire_native_buffer EGL_WL_bind_wayland_display EGL_EXT_swap_buffers_with_damage EGL_WL_create_wayland_buffer_from_image\nEGL_EXTENSIONS(nullptr): EGL_KHR_client_get_all_proc_addresses EGL_EXT_client_extensions EGL_KHR_debug EGL_KHR_platform_android EGL_EXT_platform_wayland EGL_KHR_platform_wayland EGL_EXT_platform_base",
+  "info": {
+   "AzureFallbackCanvasBackend": "skia",
+   "AzureCanvasBackend": "skia",
+   "AzureContentBackend": "skia",
+   "ApzWheelInput": 1,
+   "ApzTouchInput": 1,
+   "ApzKeyboardInput": 1,
+   "ApzAutoscrollInput": 1,
+   "ApzZoomingInput": 1,
+   "CMSOutputProfile": "Empty profile data",
+   "DisplayCount": 1,
+   "Display0": "720x1600@90Hz scales:1.743341|1.743341 SDR"
+  },
+  "failures": [
+   "[GFX1-]: vaapitest: ERROR",
+   "[GFX1-]: vaapitest: VA-API test failed: failed to open renderDeviceFD.\n"
+  ],
+  "indices": [
+   0,
+   1
+  ],
+  "featureLog": {
+   "features": [
+    {
+     "name": "HW_COMPOSITING",
+     "description": "Compositing",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "OPENGL_COMPOSITING",
+     "description": "OpenGL Compositing",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "GPU_PROCESS",
+     "description": "GPU Process",
+     "status": "blocked",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "runtime",
+       "status": "blocked",
+       "failureId": "FEATURE_FAILURE_WAYLAND",
+       "message": "Wayland does not work in the GPU process"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER",
+     "description": "WebRender",
+     "status": "force_enabled",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "user",
+       "status": "force_enabled",
+       "message": "Force enabled by pref"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_COMPOSITOR",
+     "description": "WebRender native compositor",
+     "status": "unavailable",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "user",
+       "status": "force_enabled",
+       "message": "Force enabled by pref"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_WEBRENDER_COMPOSITOR_DISABLED",
+       "message": "Blocklisted by gfxInfo"
+      },
+      {
+       "type": "runtime",
+       "status": "unavailable",
+       "failureId": "FEATURE_FAILURE_NO_DMABUF",
+       "message": "Hardware Webrender requires DMAbuf support"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_PARTIAL",
+     "description": "WebRender partial present",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_SHADER_CACHE",
+     "description": "WebRender shader disk cache",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_OPTIMIZED_SHADERS",
+     "description": "WebRender optimized shaders",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_ANGLE",
+     "description": "WebRender ANGLE",
+     "status": "unavailable",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "unavailable",
+       "failureId": "FEATURE_FAILURE_OS_NOT_SUPPORTED",
+       "message": "OS not supported"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_DCOMP_PRESENT",
+     "description": "WebRender DirectComposition",
+     "status": "unavailable",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "user",
+       "status": "disabled",
+       "failureId": "FEATURE_FAILURE_DCOMP_PREF_DISABLED",
+       "message": "User disabled via pref"
+      },
+      {
+       "type": "env",
+       "status": "unavailable",
+       "failureId": "FEATURE_FAILURE_NO_GPU_PROCESS",
+       "message": "Requires GPU process"
+      },
+      {
+       "type": "runtime",
+       "status": "unavailable",
+       "failureId": "FEATURE_FAILURE_DCOMP_NOT_ANGLE",
+       "message": "Requires ANGLE"
+      }
+     ]
+    },
+    {
+     "name": "WEBRENDER_SCISSORED_CACHE_CLEARS",
+     "description": "WebRender scissored cache clears",
+     "status": "force_enabled",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "user",
+       "status": "force_enabled",
+       "message": "Force enabled by pref"
+      }
+     ]
+    },
+    {
+     "name": "WEBGPU",
+     "description": "WebGPU",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "X11_EGL",
+     "description": "X11 EGL",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "DMABUF",
+     "description": "DMABUF",
+     "status": "failed",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "runtime",
+       "status": "failed",
+       "failureId": "FEATURE_FAILURE_NO_DRM_DEVICE",
+       "message": "Failed to configure"
+      }
+     ]
+    },
+    {
+     "name": "HARDWARE_VIDEO_DECODING",
+     "description": "Hardware video decoding",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "HARDWARE_VIDEO_ENCODING",
+     "description": "Hardware video encoding",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "HW_DECODED_VIDEO_ZERO_COPY",
+     "description": "Hardware decoded video zero copy",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "VP8_HW_DECODE",
+     "description": "VP8 hardware decoding",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "VP9_HW_DECODE",
+     "description": "VP9 hardware decoding",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "DMABUF_SURFACE_EXPORT",
+     "description": "WebGL DMABuf surface export",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "BACKDROP_FILTER",
+     "description": "Backdrop filter",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "CANVAS_RENDERER_THREAD",
+     "description": "canvas renderer thread",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "ACCELERATED_CANVAS2D",
+     "description": "Accelerated Canvas2D",
+     "status": "force_enabled",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "user",
+       "status": "force_enabled",
+       "message": "Force-enabled by pref"
+      }
+     ]
+    },
+    {
+     "name": "H264_HW_DECODE",
+     "description": "H.264 hardware decoding",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "AV1_HW_DECODE",
+     "description": "AV1 hardware decoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_DECODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_DECODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "HEVC_HW_DECODE",
+     "description": "HEVC hardware decoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_DECODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_DECODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "DMABUF_WEBGL",
+     "description": "DMABuf for WebGL",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "VP8_HW_ENCODE",
+     "description": "VP8 hardware encoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_ENCODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_ENCODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "VP9_HW_ENCODE",
+     "description": "VP9 hardware encoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_ENCODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_ENCODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "H264_HW_ENCODE",
+     "description": "H.264 hardware encoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_ENCODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_ENCODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "AV1_HW_ENCODE",
+     "description": "AV1 hardware encoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_ENCODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_ENCODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "HEVC_HW_ENCODE",
+     "description": "HEVC hardware encoding",
+     "status": "blocklisted",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      },
+      {
+       "type": "env",
+       "status": "blocklisted",
+       "failureId": "FEATURE_FAILURE_VIDEO_ENCODING_MISSING",
+       "message": "#BLOCKLIST_FEATURE_FAILURE_VIDEO_ENCODING_MISSING"
+      }
+     ]
+    },
+    {
+     "name": "GL_NORM16_TEXTURES",
+     "description": "OpenGL normalized 16-bit texture formats",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "WEBGPU_EXTERNAL_TEXTURE",
+     "description": "WebGPU external textures",
+     "status": "blocked",
+     "log": [
+      {
+       "type": "default",
+       "status": "disabled",
+       "failureId": "FEATURE_FAILURE_DISABLED",
+       "message": "Disabled by default"
+      },
+      {
+       "type": "runtime",
+       "status": "blocked",
+       "failureId": "WEBGPU_EXTERNAL_TEXTURE_UNSUPPORTED_OS",
+       "message": "WebGPU external textures are not supported on this Operating Sy"
+      }
+     ]
+    },
+    {
+     "name": "MESA_THREADING",
+     "description": "Mesa glthread enabled",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "WEBGL",
+     "description": "WebGL",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    },
+    {
+     "name": "VIDEO_HDR",
+     "description": "HDR video supported",
+     "status": "available",
+     "log": [
+      {
+       "type": "default",
+       "status": "available"
+      }
+     ]
+    }
+   ],
+   "fallbacks": []
+  },
+  "crashGuards": [],
+  "webgpuDefaultAdapter": {
+   "navigator.gpu": null
+  },
+  "webgpuFallbackAdapter": {
+   "navigator.gpu": null
+  }
+ },
+ "addons": [
+  {
+   "name": "Add-ons Search Detection",
+   "type": "extension",
+   "version": "3.0.0",
+   "isActive": true,
+   "id": "addons-search-detection@mozilla.com",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "Data Leak Blocker",
+   "type": "extension",
+   "version": "144.0.0",
+   "isActive": true,
+   "id": "data-leak-blocker@mozilla.com",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "Form Autofill",
+   "type": "extension",
+   "version": "1.0.1",
+   "isActive": true,
+   "id": "formautofill@mozilla.org",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "IPP Activator",
+   "type": "extension",
+   "version": "0.1",
+   "isActive": true,
+   "id": "ipp-activator@mozilla.com",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "New Tab",
+   "type": "extension",
+   "version": "151.4.0",
+   "isActive": true,
+   "id": "newtab@mozilla.org",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "Picture-In-Picture",
+   "type": "extension",
+   "version": "1.0.0",
+   "isActive": true,
+   "id": "pictureinpicture@mozilla.org",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "uBlock Origin",
+   "type": "extension",
+   "version": "1.77.4",
+   "isActive": true,
+   "id": "uBlock0@raymondhill.net",
+   "locationName": "app-profile"
+  },
+  {
+   "name": "Web Compatibility Interventions",
+   "type": "extension",
+   "version": "151.6.0",
+   "isActive": true,
+   "id": "webcompat@mozilla.org",
+   "locationName": "app-builtin-addons"
+  },
+  {
+   "name": "System theme — auto",
+   "type": "theme",
+   "version": "1.4.2",
+   "isActive": true,
+   "id": "default-theme@mozilla.org",
+   "locationName": "app-builtin"
+  },
+  {
+   "name": "Dark",
+   "type": "theme",
+   "version": "1.3.4",
+   "isActive": false,
+   "id": "firefox-compact-dark@mozilla.org",
+   "locationName": "app-builtin"
+  },
+  {
+   "name": "Firefox Alpenglow",
+   "type": "theme",
+   "version": "1.5.2",
+   "isActive": false,
+   "id": "firefox-alpenglow@mozilla.org",
+   "locationName": "app-builtin"
+  },
+  {
+   "name": "Light",
+   "type": "theme",
+   "version": "1.3.4",
+   "isActive": false,
+   "id": "firefox-compact-light@mozilla.org",
+   "locationName": "app-builtin"
+  }
+ ],
+ "processes": {
+  "remoteTypes": {
+   "extension": 1,
+   "socket": 1,
+   "prealloc": 3,
+   "rdd": 1,
+   "privilegedabout": 1,
+   "web": 1,
+   "forkServer": 1,
+   "utility_jSOracle": 1
+  },
+  "maxWebContentProcesses": 8
+ },
+ "normandy": {
+  "addonStudies": [],
+  "prefRollouts": [],
+  "prefStudies": [],
+  "nimbusExperiments": [],
+  "nimbusRollouts": []
+ },
+ "legacyUserStylesheets": {
+  "active": true,
+  "types": []
+ },
+ "remoteSettings": {
+  "serverURL": "https://firefox.settings.services.mozilla.com/v1",
+  "pollingEndpoint": "https://firefox.settings.services.mozilla.com/v1/buckets/monitor/collections/changes/changeset",
+  "serverTimestamp": null,
+  "localTimestamp": null,
+  "lastCheck": "",
+  "mainBucket": "main",
+  "defaultSigner": "remote-settings.content-signature.mozilla.org",
+  "previewMode": false,
+  "collections": [],
+  "history": {
+   "settings-sync": []
+  },
+  "isSynchronizationBroken": false,
+  "jexlContext": {
+   "channel": "release",
+   "version": "151.0.4",
+   "locale": "en-US",
+   "country": null,
+   "formFactor": "desktop",
+   "os": {
+    "name": "Linux",
+    "version": "4.19.325-furiphone-radon"
+   },
+   "appinfo": {
+    "ID": "{ec8030f7-c20a-464f-9b0e-13a3a9e97384}",
+    "OS": "Linux"
+   }
+  }
+ },
+ "places": {
+  "prefs": [
+   {
+    "efficiencyPerc": 30.1,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_schema",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_origins",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_origins_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_extra",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_url_hashindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_hostindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_visitcount",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_frecencyindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_lastvisitdateindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_guid_uniqueindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_originidindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_altfrecencyindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_historyvisits",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_historyvisits_extra",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_historyvisits_placedateindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_historyvisits_fromindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_historyvisits_dateindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_inputhistory",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_inputhistory_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 1,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks",
+    "count": 6
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_deleted",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_bookmarks_deleted_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0.2,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_itemindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0.2,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_parentindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0.3,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_itemlastmodifiedindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0.3,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_dateaddedindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0.4,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_bookmarks_guid_uniqueindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_keywords",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_keywords_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_sequence",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_keywords_placepostdata_uniqueindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_anno_attributes",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_anno_attributes_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_annos",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_annos_placeattributeindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_items_annos",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_items_annos_itemattributeindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_meta",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_metadata",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_metadata_placecreated_uniqueindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_metadata_referrerindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_places_metadata_search_queries",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "sqlite_autoindex_moz_places_metadata_search_queries_1",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_previews_tombstones",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_story_click",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_story_impression",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_story_click_newtab_click_timestampindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_story_impression_newtab_impression_timestampindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_shortcuts_interaction",
+    "count": 0
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_shortcuts_interaction_timestampindex",
+    "count": "-"
+   },
+   {
+    "efficiencyPerc": 0,
+    "pages": 1,
+    "sizeBytes": 32768,
+    "sizePerc": 1.9,
+    "sequentialityPerc": 100,
+    "entity": "moz_newtab_shortcuts_interaction_placeidindex",
+    "count": "-"
+   }
+  ],
+  "lastMaintenanceDate": 0,
+  "lastVacuumDate": 0,
+  "lastIntegrityCorruptionDate": 0
+ }
+}

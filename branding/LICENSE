@@ -1,0 +1,36 @@
+Sorrel branding — licensing
+===========================
+
+1. Artwork (icon, symbolic icon, wordmarks and lockups in branding/design/, and every
+   image generated from them by branding/tools/render-branding.py: the PNG/ICO/SVG
+   files in branding/sorrel/ and branding/icons/, except the file listed in 3.)
+
+   Copyright (c) 2026 Vladislav Shadiuk.
+   Licensed under the Creative Commons Attribution-ShareAlike 4.0 International
+   licence (CC BY-SA 4.0): https://creativecommons.org/licenses/by-sa/4.0/
+
+   The Sorrel icon (a sorrel leaf inlaid in an enamel tile) is an original design.
+   It is not derived from the Firefox logo. Firefox and the Firefox logos are
+   trademarks of the Mozilla Foundation; Sorrel is not affiliated with or endorsed
+   by Mozilla or FuriLabs.
+
+2. Wordmarks (branding/design/sorrel-wordmark*.svg, sorrel-lockup*.svg and the
+   generated branding/sorrel/content/about-wordmark.svg, firefox-wordmark.svg)
+
+   Glyph outlines of "Sorrel" taken from Adwaita Sans (weight 500), which is
+   licensed under the SIL Open Font License 1.1. The OFL allows embedding
+   outlines in documents/artwork; the wordmark files are not fonts. The wordmark
+   artwork itself is CC BY-SA 4.0 as in 1. The file name firefox-wordmark.svg is
+   the name Firefox's build expects; the file contains only the Sorrel wordmark.
+
+3. Upstream file kept unchanged
+
+   branding/sorrel/content/document_pdf.svg is copied byte-for-byte from
+   Firefox's browser/branding/unofficial/ (generic document icon, no Mozilla
+   marks) and remains under the Mozilla Public License 2.0.
+
+4. Build glue (configure.sh, moz.build, jar.mn, *.ftl, *.properties, *.css,
+   pref/firefox-branding.js in branding/sorrel/, and render-branding.py)
+
+   Mozilla Public License 2.0 (same as the Firefox branding directories they are
+   modelled on): https://mozilla.org/MPL/2.0/

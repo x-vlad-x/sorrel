@@ -1,0 +1,2598 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 13:50:40 +0100
+Subject: [PATCH] Bug sorrel-media-1 - Add a hardware video decoder for the
+ MediaTek downstream V4L2 driver (mtk-vcodec-dec). r?
+
+Why: MT6877 (FuriPhone FLX1s) exposes its stateful decoder through a
+downstream Android 4.19 driver that only works with dma-buf memory on both
+queues (buffers are forwarded to the vpud VCU daemon), allocated from legacy
+ION, and that outputs the MediaTek tiled M21S layout. Neither FFmpeg v4l2m2m
+nor the DMABuf-gated V4L2 path in FFmpegVideoDecoder can drive it, so video
+was decoded in software (1080p30 H.264: ~0.6-0.8 cores in RDD).
+
+* dom/media/platforms/mtkv4l2: Gecko-independent driver core (V4L2 +
+  ION + NEON M21S->I420 de-tiling), MediaDataDecoder and PDM. Pictures are
+  de-tiled straight into the shared-memory YCbCr image. The hardware is
+  opened in AsyncCreateDecoder, so a busy/unavailable decoder makes
+  PDMFactory fall through to software; run-time failures are DECODE_ERR,
+  which MediaFormatReader retries in software. Driver-reported geometry is
+  bounded before use; errors are sticky.
+* PDMFactory: the module is tried first in the RDD process; it declines
+  unsupported configurations (alpha, >8 bit, LowLatency, size limits).
+* RDDProcessManager: before launching RDD, the parent runs
+  /usr/bin/setprop vendor.mtk.vdec.frame.layout.mode 0 (no UFO compression;
+  empty environment, fds >= 3 closed, default signals, 3 s timeout).
+* Sandbox: unchanged. The decoder's dma-bufs come from legacy ION, which
+  the RDD process cannot reach: PRDD::AllocateMtkIonBuffer asks the parent,
+  which validates the size (<= 64 MiB), the pref and the device, rate-limits
+  (256 buffers / 1 GiB per 10 s, >= 1 GiB MemAvailable kept), allocates with
+  a parent-chosen heap on a background queue and returns the dma-buf fd.
+* Prefs: media.mtk-v4l2.{enabled,min-pixels,disable-ufo}.
+
+Measured on FLX1s (Sorrel bench/suites/video, 20 s windows, n=1 per clip):
+1080p30 H.264 whole tree 0.86 vs 1.61 cores (RDD 0.09 vs 0.77), 4K30 H.264
+1.09 vs 2.17 cores; frames delivered equal, dropped frames comparable.
+
+Upstream status: not submitted; specific to the MediaTek downstream driver
+ABI and an Android property (see Sorrel docs/adr/0003-mtk-v4l2-decoder.md).
+Rebase risk: moderate. Small hunks in PDMFactory::CreateRddPDMs,
+RDDProcessManager::LaunchRDDProcess, PRDD.ipdl + RDDChild (one message),
+StaticPrefList.yaml (append after media.hevc.enabled); new files otherwise.
+---
+ dom/media/ipc/PRDD.ipdl                       |   5 +
+ dom/media/ipc/RDDChild.cpp                    |  24 +
+ dom/media/ipc/RDDChild.h                      |   2 +
+ dom/media/ipc/RDDProcessManager.cpp           |   8 +
+ dom/media/platforms/PDMFactory.cpp            |   8 +
+ dom/media/platforms/moz.build                 |  16 +
+ dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp   | 979 ++++++++++++++++++
+ dom/media/platforms/mtkv4l2/MtkV4l2Core.h     | 225 ++++
+ .../mtkv4l2/MtkV4l2DecoderModule.cpp          | 383 +++++++
+ .../platforms/mtkv4l2/MtkV4l2DecoderModule.h  |  69 ++
+ .../platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp | 557 ++++++++++
+ .../platforms/mtkv4l2/MtkV4l2VideoDecoder.h   | 105 ++
+ modules/libpref/init/StaticPrefList.yaml      |  20 +
+ 13 files changed, 2401 insertions(+)
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2Core.h
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
+ create mode 100644 dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
+
+diff --git a/dom/media/ipc/PRDD.ipdl b/dom/media/ipc/PRDD.ipdl
+index c3f964b280c44b62525f638d28a5d24b02f98a24..75114780a552c68803db049532b06a11f0ac0af0 100644
+--- a/dom/media/ipc/PRDD.ipdl
++++ b/dom/media/ipc/PRDD.ipdl
+@@ -122,6 +122,11 @@ child:
+   // Buffer contains bincoded Rust structs.
+   // https://firefox-source-docs.mozilla.org/toolkit/components/glean/dev/ipc.html
+   async FOGData(ByteBuf buf);
++
++  // Sorrel: dma-buf for the MediaTek V4L2 decoder (MtkV4l2DecoderModule).
++  // RDD has no access to /dev/ion; the parent validates the size and
++  // allocates. Returns nothing if refused or unsupported on this machine.
++  async AllocateMtkIonBuffer(uint64_t size) returns (FileDescriptor? fd);
+ };
+ 
+ } // namespace mozilla
+diff --git a/dom/media/ipc/RDDChild.cpp b/dom/media/ipc/RDDChild.cpp
+index 934687c0cdd06db3551b9cdc2a8c166592618975..f9b459dbdf118dd066ea34a56ea857195fc412c3 100644
+--- a/dom/media/ipc/RDDChild.cpp
++++ b/dom/media/ipc/RDDChild.cpp
+@@ -8,6 +8,9 @@
+ #include "mozilla/FOGIPC.h"
+ #include "mozilla/RDDProcessManager.h"
+ #include "mozilla/dom/ContentParent.h"
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++#  include "MtkV4l2DecoderModule.h"
++#endif
+ #include "mozilla/dom/MemoryReportRequest.h"
+ #include "mozilla/gfx/GPUProcessManager.h"
+ #include "mozilla/gfx/gfxVars.h"
+@@ -144,6 +147,27 @@ mozilla::ipc::IPCResult RDDChild::RecvGetModulesTrust(
+ }
+ #endif  // defined(XP_WIN)
+ 
++mozilla::ipc::IPCResult RDDChild::RecvAllocateMtkIonBuffer(
++    const uint64_t& aSize, AllocateMtkIonBufferResolver&& aResolver) {
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++  MtkV4l2DecoderModule::AllocateDmaBufForRdd(aSize)->Then(
++      GetMainThreadSerialEventTarget(), __func__,
++      [resolver = std::move(aResolver)](
++          MtkV4l2DecoderModule::DmaBufPromise::ResolveOrRejectValue&&
++              aValue) {
++        if (aValue.IsResolve()) {
++          resolver(
++              Some(ipc::FileDescriptor(std::move(aValue.ResolveValue()))));
++        } else {
++          resolver(Nothing());
++        }
++      });
++#else
++  aResolver(Nothing());
++#endif
++  return IPC_OK();
++}
++
+ mozilla::ipc::IPCResult RDDChild::RecvUpdateMediaCodecsSupported(
+     const media::MediaCodecsSupported& aSupported) {
+ #if defined(XP_MACOSX) || defined(XP_LINUX)
+diff --git a/dom/media/ipc/RDDChild.h b/dom/media/ipc/RDDChild.h
+index be8fae83b524dc27267d79156063da74296dff3c..8b91727dcefa122690309b9e1cc9c8b9a450b257 100644
+--- a/dom/media/ipc/RDDChild.h
++++ b/dom/media/ipc/RDDChild.h
+@@ -50,6 +50,8 @@ class RDDChild final : public PRDDChild,
+   mozilla::ipc::IPCResult RecvUpdateMediaCodecsSupported(
+       const media::MediaCodecsSupported& aSupported);
+   mozilla::ipc::IPCResult RecvFOGData(ByteBuf&& aBuf);
++  mozilla::ipc::IPCResult RecvAllocateMtkIonBuffer(
++      const uint64_t& aSize, AllocateMtkIonBufferResolver&& aResolver);
+ 
+   mozilla::ipc::IPCResult RecvAccumulateChildHistograms(
+       nsTArray<HistogramAccumulation>&& aAccumulations);
+diff --git a/dom/media/ipc/RDDProcessManager.cpp b/dom/media/ipc/RDDProcessManager.cpp
+index f3e4c84a03236604e155aa5d9d47d9699d1aeb8d..e5b003431c4f0ad8b536c5cbeee4823f675f7ac1 100644
+--- a/dom/media/ipc/RDDProcessManager.cpp
++++ b/dom/media/ipc/RDDProcessManager.cpp
+@@ -19,6 +19,9 @@
+ #include "mozilla/layers/VideoBridgeParent.h"
+ #include "nsAppRunner.h"
+ #include "nsContentUtils.h"
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++#  include "MtkV4l2DecoderModule.h"
++#endif
+ 
+ namespace mozilla {
+ 
+@@ -135,6 +138,11 @@ RefPtr<GenericNonExclusivePromise> RDDProcessManager::LaunchRDDProcess() {
+   geckoargs::ChildProcessArgs extraArgs;
+   ipc::ProcessChild::AddPlatformBuildID(extraArgs);
+ 
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++  // Sorrel: configure the MediaTek decoder (no-op elsewhere).
++  MtkV4l2DecoderModule::PrepareHardwareInParent();
++#endif
++
+   // The subprocess is launched asynchronously, so we
+   // wait for the promise to be resolved to acquire the IPDL actor.
+   mProcess = new RDDProcessHost(this);
+diff --git a/dom/media/platforms/PDMFactory.cpp b/dom/media/platforms/PDMFactory.cpp
+index e074da3437155fc64dccc7f4d97a047dc2193a61..0d957b3a0bd323d46b151b98753e177ab23219b2 100644
+--- a/dom/media/platforms/PDMFactory.cpp
++++ b/dom/media/platforms/PDMFactory.cpp
+@@ -55,6 +55,9 @@
+ #ifdef MOZ_OMX
+ #  include "OmxDecoderModule.h"
+ #endif
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++#  include "MtkV4l2DecoderModule.h"
++#endif
+ #include <functional>
+ 
+ #include "FFVPXRuntimeLinker.h"
+@@ -649,6 +652,11 @@ static DecoderDoctorDiagnostics::Flags GetFailureFlagBasedOnFFmpegStatus(
+ #endif
+ 
+ void PDMFactory::CreateRddPDMs() {
++#if defined(MOZ_ENABLE_V4L2) && defined(__aarch64__)
++  // Sorrel: MediaTek V4L2 hardware decoder first; it declines anything it
++  // cannot handle and fails over to the next PDM on errors.
++  StartupPDM(MtkV4l2DecoderModule::Create());
++#endif
+ #ifdef XP_WIN
+   if (StaticPrefs::media_wmf_enabled() &&
+       StaticPrefs::media_rdd_wmf_enabled()) {
+diff --git a/dom/media/platforms/moz.build b/dom/media/platforms/moz.build
+index c7c5d9e1c22d5ff4a5d86d3c6cfdc645ef5c6912..c40f4bdadfa80d03f054ff516e2efaea7f3db922 100644
+--- a/dom/media/platforms/moz.build
++++ b/dom/media/platforms/moz.build
+@@ -62,6 +62,22 @@ if CONFIG["MOZ_FFMPEG"]:
+         "ffmpeg",
+     ]
+ 
++# Sorrel: MediaTek downstream V4L2 decoder (mtk-vcodec-dec, MT6877).
++if CONFIG["MOZ_ENABLE_V4L2"] and CONFIG["TARGET_CPU"] == "aarch64":
++    EXPORTS += [
++        "mtkv4l2/MtkV4l2Core.h",
++        "mtkv4l2/MtkV4l2DecoderModule.h",
++    ]
++    UNIFIED_SOURCES += [
++        "mtkv4l2/MtkV4l2DecoderModule.cpp",
++        "mtkv4l2/MtkV4l2VideoDecoder.cpp",
++    ]
++    # Plain C++ with an anonymous namespace of POSIX helpers: keep it out of
++    # the unified bundles.
++    SOURCES += [
++        "mtkv4l2/MtkV4l2Core.cpp",
++    ]
++
+ EXPORTS += [
+     "agnostic/AOMDecoder.h",
+     "agnostic/DAV1DDecoder.h",
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..a157691f473bd2b0ef2234fd0abe0385234093b4
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
+@@ -0,0 +1,979 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Sorrel: MediaTek downstream V4L2 decoder client. See MtkV4l2Core.h.
++
++#include "MtkV4l2Core.h"
++
++#include <dirent.h>
++#include <errno.h>
++#include <fcntl.h>
++#include <linux/dma-buf.h>
++#include <linux/videodev2.h>
++#include <poll.h>
++#include <stdio.h>
++#include <string.h>
++#include <sys/ioctl.h>
++#include <sys/mman.h>
++#include <time.h>
++#include <unistd.h>
++
++#include <algorithm>
++
++#if defined(__aarch64__)
++#  include <arm_neon.h>
++#endif
++
++namespace mtkv4l2 {
++
++namespace {
++
++// Legacy (pre-4.12 style) ION UAPI, as implemented by the MT6877 4.19 kernel.
++// The new ION_IOC_HEAP_QUERY/alloc-returns-fd API is not available (ENOTTY).
++struct IonAllocationData {
++  size_t mLen;
++  size_t mAlign;
++  unsigned int mHeapIdMask;
++  unsigned int mFlags;
++  int mHandle;
++};
++struct IonFdData {
++  int mHandle;
++  int mFd;
++};
++static_assert(sizeof(IonAllocationData) == 32, "legacy ION ABI (LP64)");
++// Only ALLOC and SHARE are used. The ION handle is never freed explicitly:
++// every buffer gets its own ION client fd, which is closed right after SHARE;
++// closing the client drops the handle and the dma-buf fd keeps the memory
++// alive. In Firefox this runs in the parent process (Options::mAllocDmaBuf),
++// so the sandboxed RDD process needs no ION access at all.
++constexpr unsigned long kIonIocAlloc = _IOWR('I', 0, IonAllocationData);
++constexpr unsigned long kIonIocShare = _IOWR('I', 4, IonFdData);
++constexpr const char kIonPath[] = "/dev/ion";
++constexpr unsigned int kIonFlagCached = 1;
++
++constexpr const char kDriverName[] = "mtk-vcodec-dec";
++constexpr uint32_t kOutType = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
++constexpr uint32_t kCapType = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
++// Before the header is parsed the driver reports this placeholder size.
++constexpr uint32_t kUnparsedSize = 64;
++constexpr size_t kPageSize = 4096;
++// Sanity limits for driver-reported geometry (the hardware tops out at
++// 4096x2176); anything beyond is treated as a driver error.
++constexpr uint32_t kMaxDimension = 8192;
++constexpr uint32_t kMaxBytesPerLine = 16384;
++constexpr uint64_t kMaxPictureBytes = 64ull << 20;
++// Upper bound for one bitstream buffer (grown on demand up to this).
++constexpr size_t kMaxBitstreamBytes = 32u << 20;
++
++int Ioctl(int aFd, unsigned long aRequest, void* aArg) {
++  int ret;
++  do {
++    ret = ioctl(aFd, aRequest, aArg);
++  } while (ret < 0 && errno == EINTR);
++  return ret;
++}
++
++uint32_t CodecFourcc(Codec aCodec) {
++  switch (aCodec) {
++    case Codec::H264:
++      return V4L2_PIX_FMT_H264;
++    case Codec::HEVC:
++      return kFourccH265;
++    case Codec::VP8:
++      return V4L2_PIX_FMT_VP8;
++    case Codec::VP9:
++      return V4L2_PIX_FMT_VP9;
++  }
++  return 0;
++}
++
++int64_t NowMs() {
++  struct timespec ts;
++  clock_gettime(CLOCK_MONOTONIC, &ts);
++  return int64_t(ts.tv_sec) * 1000 + ts.tv_nsec / 1000000;
++}
++
++std::string FourccString(uint32_t aFourcc) {
++  char s[5] = {char(aFourcc & 0xff), char((aFourcc >> 8) & 0xff),
++               char((aFourcc >> 16) & 0xff), char((aFourcc >> 24) & 0xff),
++               0};
++  for (char& c : s) {
++    if (c && (c < 0x20 || c > 0x7e)) {
++      c = '?';
++    }
++  }
++  return s;
++}
++
++bool QueryMtkDecoder(int aFd, DeviceInfo* aInfo) {
++  struct v4l2_capability cap;
++  memset(&cap, 0, sizeof(cap));
++  if (Ioctl(aFd, VIDIOC_QUERYCAP, &cap) < 0) {
++    return false;
++  }
++  uint32_t caps = (cap.capabilities & V4L2_CAP_DEVICE_CAPS) ? cap.device_caps
++                                                            : cap.capabilities;
++  if (!(caps & V4L2_CAP_VIDEO_M2M_MPLANE) || !(caps & V4L2_CAP_STREAMING)) {
++    return false;
++  }
++  if (strncmp(reinterpret_cast<const char*>(cap.driver), kDriverName,
++              sizeof(cap.driver)) != 0) {
++    return false;
++  }
++  if (!aInfo) {
++    return true;
++  }
++  for (uint32_t i = 0; i < 64; i++) {
++    struct v4l2_fmtdesc desc;
++    memset(&desc, 0, sizeof(desc));
++    desc.index = i;
++    desc.type = kOutType;
++    if (Ioctl(aFd, VIDIOC_ENUM_FMT, &desc) < 0) {
++      break;
++    }
++    switch (desc.pixelformat) {
++      case V4L2_PIX_FMT_H264:
++        aInfo->mH264 = true;
++        break;
++      case kFourccH265:
++      case V4L2_PIX_FMT_HEVC:
++        aInfo->mHEVC = true;
++        break;
++      case V4L2_PIX_FMT_VP8:
++        aInfo->mVP8 = true;
++        break;
++      case V4L2_PIX_FMT_VP9:
++        aInfo->mVP9 = true;
++        break;
++      default:
++        break;
++    }
++  }
++  return aInfo->mH264 || aInfo->mHEVC || aInfo->mVP8 || aInfo->mVP9;
++}
++
++}  // namespace
++
++const char* CodecName(Codec aCodec) {
++  switch (aCodec) {
++    case Codec::H264:
++      return "H264";
++    case Codec::HEVC:
++      return "HEVC";
++    case Codec::VP8:
++      return "VP8";
++    case Codec::VP9:
++      return "VP9";
++  }
++  return "?";
++}
++
++namespace {
++
++// /sys/class/video4linux/<node>/name holds the driver's video_device name.
++// Returns false only if the file was readable and names another device, so
++// that cameras and encoders are never opened just to be probed.
++bool SysfsNameMayMatch(const char* aNode) {
++  std::string path = std::string("/sys/class/video4linux/") + aNode + "/name";
++  int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
++  if (fd < 0) {
++    return true;  // not visible (e.g. inside the sandbox): probe by ioctl
++  }
++  char name[64] = {};
++  ssize_t n = read(fd, name, sizeof(name) - 1);
++  close(fd);
++  if (n <= 0) {
++    return true;
++  }
++  return strncmp(name, kDriverName, sizeof(kDriverName) - 1) == 0;
++}
++
++}  // namespace
++
++bool FindDecoderDevice(DeviceInfo* aOut) {
++  DIR* dir = opendir("/dev");
++  if (!dir) {
++    return false;
++  }
++  std::vector<std::string> candidates;
++  while (struct dirent* entry = readdir(dir)) {
++    if (strncmp(entry->d_name, "video", 5) == 0 &&
++        SysfsNameMayMatch(entry->d_name)) {
++      candidates.push_back(std::string("/dev/") + entry->d_name);
++    }
++  }
++  closedir(dir);
++  for (const std::string& path : candidates) {
++    int fd = open(path.c_str(), O_RDWR | O_NONBLOCK | O_CLOEXEC);
++    if (fd < 0) {
++      continue;
++    }
++    DeviceInfo info;
++    bool ok = QueryMtkDecoder(fd, &info);
++    close(fd);
++    if (ok) {
++      info.mPath = path;
++      *aOut = info;
++      return true;
++    }
++  }
++  return false;
++}
++
++// ---------------------------------------------------------------- Decoder
++
++Decoder::Decoder(int aFd, Codec aCodec, const Options& aOptions)
++    : mFd(aFd), mCodec(aCodec), mOptions(aOptions) {}
++
++std::unique_ptr<Decoder> Decoder::Create(const char* aDevicePath, Codec aCodec, uint32_t aWidth,
++                         uint32_t aHeight, const Options& aOptions,
++                         std::string* aError) {
++  int fd = open(aDevicePath, O_RDWR | O_NONBLOCK | O_CLOEXEC);
++  if (fd < 0) {
++    *aError = std::string("open ") + aDevicePath + ": " + strerror(errno);
++    return nullptr;
++  }
++  if (!QueryMtkDecoder(fd, nullptr)) {
++    close(fd);
++    *aError = std::string(aDevicePath) + " is not the MediaTek decoder";
++    return nullptr;
++  }
++  std::unique_ptr<Decoder> dec(new Decoder(fd, aCodec, aOptions));
++  if (!dec->InitOutput(aWidth, aHeight)) {
++    *aError = dec->LastError();
++    return nullptr;
++  }
++  return dec;
++}
++
++Decoder::~Decoder() {
++  if (mCaptureStreaming) {
++    uint32_t type = kCapType;
++    Ioctl(mFd, VIDIOC_STREAMOFF, &type);
++  }
++  if (mOutputStreaming) {
++    uint32_t type = kOutType;
++    Ioctl(mFd, VIDIOC_STREAMOFF, &type);
++  }
++  FreeCapture();
++  for (Buffer& b : mOutput) {
++    FreeBuffer(&b);
++  }
++  if (!mOutput.empty()) {
++    struct v4l2_requestbuffers req;
++    memset(&req, 0, sizeof(req));
++    req.type = kOutType;
++    req.memory = V4L2_MEMORY_DMABUF;
++    Ioctl(mFd, VIDIOC_REQBUFS, &req);
++  }
++  close(mFd);
++}
++
++Status Decoder::Fail(const char* aWhat, int aErrno) {
++  // Errors are sticky: after any failure the queues are in an unknown state
++  // and the owner is expected to destroy the decoder (software fallback).
++  mFailed = true;
++  char buf[256];
++  if (aErrno) {
++    snprintf(buf, sizeof(buf), "%s: %s", aWhat, strerror(aErrno));
++  } else {
++    snprintf(buf, sizeof(buf), "%s", aWhat);
++  }
++  mLastError = buf;
++  return Status::Error;
++}
++
++int AllocIonDmaBuf(size_t aLength, uint32_t aHeapMask, bool aCached,
++                   std::string* aError) {
++  int ion = open(kIonPath, O_RDONLY | O_CLOEXEC);
++  if (ion < 0) {
++    *aError = std::string("open /dev/ion: ") + strerror(errno);
++    return -1;
++  }
++  IonAllocationData alloc;
++  memset(&alloc, 0, sizeof(alloc));
++  alloc.mLen = aLength;
++  alloc.mAlign = kPageSize;
++  alloc.mHeapIdMask = aHeapMask;
++  alloc.mFlags = aCached ? kIonFlagCached : 0;
++  if (Ioctl(ion, kIonIocAlloc, &alloc) < 0) {
++    *aError = std::string("ION_IOC_ALLOC: ") + strerror(errno);
++    close(ion);
++    return -1;
++  }
++  IonFdData share;
++  share.mHandle = alloc.mHandle;
++  share.mFd = -1;
++  int shareRet = Ioctl(ion, kIonIocShare, &share);
++  int shareErr = errno;
++  // Destroying the ION client frees the handle; the dma-buf fd (if SHARE
++  // worked) keeps the memory alive.
++  close(ion);
++  if (shareRet < 0 || share.mFd < 0) {
++    *aError = std::string("ION_IOC_SHARE: ") +
++              strerror(shareRet < 0 ? shareErr : EBADF);
++    return -1;
++  }
++  // Vendor kernels normally return it close-on-exec; make sure (the Firefox
++  // parent process spawns helpers).
++  fcntl(share.mFd, F_SETFD, FD_CLOEXEC);
++  return share.mFd;
++}
++
++bool Decoder::AllocBuffer(Buffer* aBuf, size_t aLength) {
++  FreeBuffer(aBuf);  // never leak a previous allocation of this slot
++  size_t length = (aLength + kPageSize - 1) & ~(kPageSize - 1);
++  std::string error;
++  int dmaBufFd = mOptions.mAllocDmaBuf
++                     ? mOptions.mAllocDmaBuf(length)
++                     : AllocIonDmaBuf(length, mOptions.mIonHeapMask,
++                                      mOptions.mIonCached, &error);
++  if (dmaBufFd < 0) {
++    Fail(error.empty() ? "dma-buf allocation failed" : error.c_str(), 0);
++    return false;
++  }
++  void* map =
++      mmap(nullptr, length, PROT_READ | PROT_WRITE, MAP_SHARED, dmaBufFd, 0);
++  if (map == MAP_FAILED) {
++    Fail("mmap dma-buf", errno);
++    close(dmaBufFd);
++    return false;
++  }
++  aBuf->mDmaBufFd = dmaBufFd;
++  aBuf->mMap = static_cast<uint8_t*>(map);
++  aBuf->mLength = length;
++  aBuf->mQueued = false;
++  return true;
++}
++
++void Decoder::FreeBuffer(Buffer* aBuf) {
++  if (aBuf->mMap) {
++    munmap(aBuf->mMap, aBuf->mLength);
++    aBuf->mMap = nullptr;
++  }
++  if (aBuf->mDmaBufFd >= 0) {
++    close(aBuf->mDmaBufFd);
++    aBuf->mDmaBufFd = -1;
++  }
++}
++
++void Decoder::SyncBuffer(const Buffer& aBuf, bool aStart, bool aWrite) {
++  if (!mOptions.mIonCached) {
++    return;
++  }
++  struct dma_buf_sync sync;
++  sync.flags = (aStart ? DMA_BUF_SYNC_START : DMA_BUF_SYNC_END) |
++               (aWrite ? DMA_BUF_SYNC_WRITE : DMA_BUF_SYNC_READ);
++  Ioctl(aBuf.mDmaBufFd, DMA_BUF_IOCTL_SYNC, &sync);
++}
++
++void Decoder::BeginCpuRead(uint32_t aIndex) {
++  if (aIndex < mCapture.size()) {
++    SyncBuffer(mCapture[aIndex], true, false);
++  }
++}
++
++void Decoder::EndCpuRead(uint32_t aIndex) {
++  if (aIndex < mCapture.size()) {
++    SyncBuffer(mCapture[aIndex], false, false);
++  }
++}
++
++bool Decoder::InitOutput(uint32_t aWidth, uint32_t aHeight) {
++  for (uint32_t type : {uint32_t(V4L2_EVENT_SOURCE_CHANGE),
++                        uint32_t(V4L2_EVENT_EOS)}) {
++    struct v4l2_event_subscription sub;
++    memset(&sub, 0, sizeof(sub));
++    sub.type = type;
++    Ioctl(mFd, VIDIOC_SUBSCRIBE_EVENT, &sub);  // best effort
++  }
++
++  uint32_t w = aWidth ? aWidth : 1920;
++  uint32_t h = aHeight ? aHeight : 1088;
++  // Bitstream buffer: generous for intra frames, at least 1 MiB.
++  size_t bitstream = size_t(w) * h * 3 / 4;
++  if (bitstream < (1u << 20)) {
++    bitstream = 1u << 20;
++  }
++  if (bitstream > (16u << 20)) {
++    bitstream = 16u << 20;
++  }
++
++  struct v4l2_format fmt;
++  memset(&fmt, 0, sizeof(fmt));
++  fmt.type = kOutType;
++  fmt.fmt.pix_mp.width = w;
++  fmt.fmt.pix_mp.height = h;
++  fmt.fmt.pix_mp.pixelformat = CodecFourcc(mCodec);
++  fmt.fmt.pix_mp.field = V4L2_FIELD_NONE;
++  fmt.fmt.pix_mp.num_planes = 1;
++  fmt.fmt.pix_mp.plane_fmt[0].sizeimage = uint32_t(bitstream);
++  if (Ioctl(mFd, VIDIOC_S_FMT, &fmt) < 0) {
++    Fail("S_FMT OUTPUT", errno);
++    return false;
++  }
++  if (fmt.fmt.pix_mp.plane_fmt[0].sizeimage > bitstream) {
++    bitstream = fmt.fmt.pix_mp.plane_fmt[0].sizeimage;
++  }
++
++  // Ask for the single-plane tiled layout before the header is parsed: the
++  // only thing the VCU takes from this is the plane count, and one plane
++  // selects M21S (two planes = MM21, which is ~15x slower for VP9).
++  memset(&fmt, 0, sizeof(fmt));
++  fmt.type = kCapType;
++  fmt.fmt.pix_mp.width = w;
++  fmt.fmt.pix_mp.height = h;
++  fmt.fmt.pix_mp.pixelformat = kFourccM21S;
++  fmt.fmt.pix_mp.field = V4L2_FIELD_NONE;
++  fmt.fmt.pix_mp.num_planes = 1;
++  Ioctl(mFd, VIDIOC_S_FMT, &fmt);  // best effort
++
++  struct v4l2_requestbuffers req;
++  memset(&req, 0, sizeof(req));
++  req.count = mOptions.mOutputBuffers;
++  req.type = kOutType;
++  req.memory = V4L2_MEMORY_DMABUF;
++  if (Ioctl(mFd, VIDIOC_REQBUFS, &req) < 0 || req.count == 0) {
++    Fail("REQBUFS OUTPUT", errno);
++    return false;
++  }
++  mOutput.resize(req.count);
++  for (uint32_t i = 0; i < req.count; i++) {
++    if (!AllocBuffer(&mOutput[i], bitstream)) {
++      return false;
++    }
++    mFreeOutput.push_back(i);
++  }
++  return true;
++}
++
++bool Decoder::ReclaimOutput() {
++  for (;;) {
++    struct v4l2_plane planes[VIDEO_MAX_PLANES];
++    struct v4l2_buffer buf;
++    memset(&buf, 0, sizeof(buf));
++    memset(planes, 0, sizeof(planes));
++    buf.type = kOutType;
++    buf.memory = V4L2_MEMORY_DMABUF;
++    buf.m.planes = planes;
++    buf.length = VIDEO_MAX_PLANES;
++    if (Ioctl(mFd, VIDIOC_DQBUF, &buf) < 0) {
++      if (errno == EAGAIN || errno == EPIPE || errno == EINVAL) {
++        return true;  // nothing (more) to reclaim / queue not streaming
++      }
++      Fail("DQBUF OUTPUT", errno);
++      return false;
++    }
++    if (buf.index < mOutput.size() && mOutput[buf.index].mQueued) {
++      mOutput[buf.index].mQueued = false;
++      mFreeOutput.push_back(buf.index);
++    }
++  }
++}
++
++void Decoder::PollEvents() {
++  // Only drains the event queue (so POLLPRI does not stay raised). The
++  // geometry switch itself is driven by the LAST buffer that the driver
++  // queues after a SOURCE_CHANGE (V4L2 stateful decoder interface); the
++  // initial SOURCE_CHANGE after the first header must not reconfigure.
++  for (int i = 0; i < 64; i++) {
++    struct v4l2_event ev;
++    memset(&ev, 0, sizeof(ev));
++    if (Ioctl(mFd, VIDIOC_DQEVENT, &ev) < 0 || !ev.pending) {
++      return;
++    }
++  }
++}
++
++Status Decoder::Queue(const uint8_t* aData, size_t aLength, uint64_t aCookie,
++                      int aTimeoutMs) {
++  if (mFailed) {
++    return Status::Error;
++  }
++  if (mDraining) {
++    return Fail("Queue() while draining", 0);
++  }
++  if (aLength == 0 || aLength > kMaxBitstreamBytes) {
++    // An empty OUTPUT buffer means end-of-stream to stateful decoders.
++    return Fail("invalid access unit size", 0);
++  }
++  if (!ReclaimOutput()) {
++    return Status::Error;
++  }
++  int64_t deadline = NowMs() + aTimeoutMs;
++  while (mFreeOutput.empty()) {
++    int64_t left = deadline - NowMs();
++    if (left <= 0) {
++      return Status::Again;
++    }
++    // Also wake up for a finished picture: the caller has to collect it
++    // before the hardware can make progress on the bitstream.
++    struct pollfd pfd = {mFd, short(POLLOUT | POLLIN), 0};
++    int r = poll(&pfd, 1, int(left));
++    if (r < 0 && errno != EINTR) {
++      return Fail("poll", errno);
++    }
++    if (pfd.revents & POLLNVAL) {
++      return Fail("poll: invalid fd", 0);
++    }
++    if (!ReclaimOutput()) {
++      return Status::Error;
++    }
++    if (!mFreeOutput.empty()) {
++      break;
++    }
++    if (pfd.revents & POLLIN) {
++      return Status::Again;
++    }
++    if (pfd.revents & POLLERR) {
++      // v4l2-mem2mem reports POLLERR only when neither queue has buffers
++      // queued, which contradicts "all bitstream buffers are queued".
++      return Fail("bitstream buffers lost", 0);
++    }
++  }
++
++  uint32_t index = mFreeOutput.front();
++  Buffer& b = mOutput[index];
++  if (aLength > b.mLength) {
++    // With DMABUF memory every QBUF names its own dma-buf, so an idle slot
++    // can simply get a bigger buffer (e.g. a 4K key frame when the
++    // container did not announce the size).
++    if (!AllocBuffer(&b, aLength + aLength / 2)) {
++      return Status::Error;
++    }
++  }
++  SyncBuffer(b, true, true);
++  memcpy(b.mMap, aData, aLength);
++  SyncBuffer(b, false, true);
++
++  struct v4l2_plane planes[1];
++  struct v4l2_buffer buf;
++  memset(&buf, 0, sizeof(buf));
++  memset(planes, 0, sizeof(planes));
++  buf.index = index;
++  buf.type = kOutType;
++  buf.memory = V4L2_MEMORY_DMABUF;
++  buf.field = V4L2_FIELD_NONE;
++  buf.timestamp.tv_sec = time_t(aCookie / 1000000);
++  buf.timestamp.tv_usec = suseconds_t(aCookie % 1000000);
++  buf.m.planes = planes;
++  buf.length = 1;
++  planes[0].m.fd = b.mDmaBufFd;
++  planes[0].length = uint32_t(b.mLength);
++  planes[0].bytesused = uint32_t(aLength);
++  if (Ioctl(mFd, VIDIOC_QBUF, &buf) < 0) {
++    return Fail("QBUF OUTPUT", errno);
++  }
++  b.mQueued = true;
++  mFreeOutput.erase(mFreeOutput.begin());
++  mQueuedCount++;
++
++  if (!mOutputStreaming) {
++    uint32_t type = kOutType;
++    if (Ioctl(mFd, VIDIOC_STREAMON, &type) < 0) {
++      return Fail("STREAMON OUTPUT", errno);
++    }
++    mOutputStreaming = true;
++  }
++  if (!mCaptureStreaming && !TryConfigureCapture()) {
++    return Status::Error;
++  }
++  return Status::Ok;
++}
++
++bool Decoder::TryConfigureCapture() {
++  struct v4l2_format fmt;
++  memset(&fmt, 0, sizeof(fmt));
++  fmt.type = kCapType;
++  if (Ioctl(mFd, VIDIOC_G_FMT, &fmt) < 0) {
++    Fail("G_FMT CAPTURE", errno);
++    return false;
++  }
++  const auto& pix = fmt.fmt.pix_mp;
++  if (pix.width == 0 || pix.height == 0 ||
++      (pix.width == kUnparsedSize && pix.height == kUnparsedSize)) {
++    return true;  // header not parsed yet; feed more data
++  }
++  if (pix.pixelformat != kFourccM21S || pix.num_planes != 1) {
++    // UFO-compressed (M2CS/MT21/MACS) or an unexpected layout: we cannot
++    // read it. With vendor.mtk.vdec.frame.layout.mode=0 this does not happen.
++    std::string what = "unsupported capture layout " +
++                       FourccString(pix.pixelformat) + " (" +
++                       std::to_string(pix.num_planes) + " planes)";
++    Fail(what.c_str(), 0);
++    return false;
++  }
++  const uint32_t bpl = pix.plane_fmt[0].bytesperline;
++  if (pix.width % 16 || pix.height % 32 || pix.width > kMaxDimension ||
++      pix.height > kMaxDimension || bpl < pix.width || bpl % 16 ||
++      bpl > kMaxBytesPerLine) {
++    Fail("unexpected tiled geometry", 0);
++    return false;
++  }
++  // Luma (bpl x height) followed by interleaved chroma (bpl x height/2).
++  const uint64_t minSize = uint64_t(bpl) * pix.height * 3 / 2;
++  const uint64_t sizeImage =
++      std::max<uint64_t>(pix.plane_fmt[0].sizeimage, minSize);
++  if (sizeImage > kMaxPictureBytes) {
++    Fail("picture buffer too large", 0);
++    return false;
++  }
++  // A previous attempt may have failed half-way (sticky error aside, keep
++  // the slots clean).
++  FreeCapture();
++
++  mPicture.mFourcc = pix.pixelformat;
++  mPicture.mCodedWidth = pix.width;
++  mPicture.mCodedHeight = pix.height;
++  mPicture.mBytesPerLine = bpl;
++  mPicture.mSizeImage = uint32_t(sizeImage);
++  mPicture.mVisibleWidth = pix.width;
++  mPicture.mVisibleHeight = pix.height;
++  struct v4l2_selection sel;
++  memset(&sel, 0, sizeof(sel));
++  sel.type = V4L2_BUF_TYPE_VIDEO_CAPTURE;
++  sel.target = V4L2_SEL_TGT_COMPOSE;
++  if (Ioctl(mFd, VIDIOC_G_SELECTION, &sel) == 0 && sel.r.width &&
++      sel.r.height && sel.r.width <= pix.width && sel.r.height <= pix.height) {
++    mPicture.mVisibleWidth = sel.r.width;
++    mPicture.mVisibleHeight = sel.r.height;
++  } else {
++    struct v4l2_crop crop;
++    memset(&crop, 0, sizeof(crop));
++    crop.type = kCapType;
++    if (Ioctl(mFd, VIDIOC_G_CROP, &crop) == 0 && crop.c.width &&
++        crop.c.height && crop.c.width <= pix.width &&
++        crop.c.height <= pix.height) {
++      mPicture.mVisibleWidth = crop.c.width;
++      mPicture.mVisibleHeight = crop.c.height;
++    }
++  }
++
++  uint32_t count = 4;
++  struct v4l2_control ctrl;
++  memset(&ctrl, 0, sizeof(ctrl));
++  ctrl.id = V4L2_CID_MIN_BUFFERS_FOR_CAPTURE;
++  if (Ioctl(mFd, VIDIOC_G_CTRL, &ctrl) == 0 && ctrl.value > 0 &&
++      ctrl.value < 32) {
++    count = uint32_t(ctrl.value);
++  }
++  count += mOptions.mExtraCaptureBuffers;
++
++  struct v4l2_requestbuffers req;
++  memset(&req, 0, sizeof(req));
++  req.count = count;
++  req.type = kCapType;
++  req.memory = V4L2_MEMORY_DMABUF;
++  if (Ioctl(mFd, VIDIOC_REQBUFS, &req) < 0 || req.count == 0) {
++    Fail("REQBUFS CAPTURE", errno);
++    return false;
++  }
++  mCapture.resize(req.count);
++  for (uint32_t i = 0; i < req.count; i++) {
++    if (!AllocBuffer(&mCapture[i], mPicture.mSizeImage)) {
++      return false;
++    }
++  }
++  for (uint32_t i = 0; i < req.count; i++) {
++    if (!QueueCapture(i)) {
++      return false;
++    }
++  }
++  uint32_t type = kCapType;
++  if (Ioctl(mFd, VIDIOC_STREAMON, &type) < 0) {
++    Fail("STREAMON CAPTURE", errno);
++    return false;
++  }
++  mCaptureStreaming = true;
++  mReconfigureAfterLast = false;
++  return true;
++}
++
++void Decoder::FreeCapture() {
++  if (!mCapture.empty()) {
++    struct v4l2_requestbuffers req;
++    memset(&req, 0, sizeof(req));
++    req.type = kCapType;
++    req.memory = V4L2_MEMORY_DMABUF;
++    Ioctl(mFd, VIDIOC_REQBUFS, &req);
++  }
++  for (Buffer& b : mCapture) {
++    FreeBuffer(&b);
++  }
++  mCapture.clear();
++}
++
++bool Decoder::ReconfigureCapture() {
++  // Dynamic resolution change: all old pictures have been returned (LAST
++  // buffer seen); reallocate for the new geometry.
++  uint32_t type = kCapType;
++  Ioctl(mFd, VIDIOC_STREAMOFF, &type);
++  mCaptureStreaming = false;
++  FreeCapture();
++  return TryConfigureCapture();
++}
++
++bool Decoder::QueueCapture(uint32_t aIndex) {
++  Buffer& b = mCapture[aIndex];
++  struct v4l2_plane planes[1];
++  struct v4l2_buffer buf;
++  memset(&buf, 0, sizeof(buf));
++  memset(planes, 0, sizeof(planes));
++  buf.index = aIndex;
++  buf.type = kCapType;
++  buf.memory = V4L2_MEMORY_DMABUF;
++  buf.field = V4L2_FIELD_NONE;
++  buf.m.planes = planes;
++  buf.length = 1;
++  // MediaTek downstream: v4l2_buffer.reserved optionally carries a
++  // "general buffer" dma-buf fd for CAPTURE; all-ones means none.
++  buf.reserved = 0xFFFFFFFFu;
++  planes[0].m.fd = b.mDmaBufFd;
++  planes[0].length = uint32_t(b.mLength);
++  if (Ioctl(mFd, VIDIOC_QBUF, &buf) < 0) {
++    Fail("QBUF CAPTURE", errno);
++    return false;
++  }
++  b.mQueued = true;
++  return true;
++}
++
++Status Decoder::Release(uint32_t aIndex) {
++  if (mFailed) {
++    return Status::Error;
++  }
++  if (aIndex >= mCapture.size() || mCapture[aIndex].mQueued) {
++    return Fail("Release() of a buffer the client does not own", 0);
++  }
++  if (!mCaptureStreaming) {
++    return Status::Ok;  // will be requeued when streaming restarts
++  }
++  return QueueCapture(aIndex) ? Status::Ok : Status::Error;
++}
++
++Status Decoder::Dequeue(Frame* aFrame, int aTimeoutMs) {
++  if (mFailed) {
++    return Status::Error;
++  }
++  int64_t deadline = NowMs() + aTimeoutMs;
++  for (;;) {
++    if (mReconfigureAfterLast && mCaptureStreaming && !mDraining) {
++      // The previous picture carried V4L2_BUF_FLAG_LAST: the stream switches
++      // to a new geometry here.
++      if (!ReconfigureCapture()) {
++        return Status::Error;
++      }
++    }
++    if (!mCaptureStreaming) {
++      if (mDraining) {
++        return Status::Eos;  // the header never parsed: nothing to emit
++      }
++      if (mOutputStreaming && !TryConfigureCapture()) {
++        return Status::Error;
++      }
++    }
++    if (mCaptureStreaming) {
++      struct v4l2_plane planes[VIDEO_MAX_PLANES];
++      struct v4l2_buffer buf;
++      memset(&buf, 0, sizeof(buf));
++      memset(planes, 0, sizeof(planes));
++      buf.type = kCapType;
++      buf.memory = V4L2_MEMORY_DMABUF;
++      buf.m.planes = planes;
++      buf.length = VIDEO_MAX_PLANES;
++      if (Ioctl(mFd, VIDIOC_DQBUF, &buf) == 0) {
++        if (buf.index >= mCapture.size()) {
++          return Fail("DQBUF CAPTURE: bad index", 0);
++        }
++        mCapture[buf.index].mQueued = false;
++        bool last = buf.flags & V4L2_BUF_FLAG_LAST;
++        uint32_t used = planes[0].bytesused;
++        if (last && used == 0) {
++          if (mDraining) {
++            QueueCapture(buf.index);  // keep the pool intact for Flush()
++            return Status::Eos;
++          }
++          // Resolution change boundary.
++          if (!ReconfigureCapture()) {
++            return Status::Error;
++          }
++          continue;
++        }
++        aFrame->mIndex = buf.index;
++        aFrame->mCookie = uint64_t(buf.timestamp.tv_sec) * 1000000 +
++                          uint64_t(buf.timestamp.tv_usec);
++        aFrame->mData = mCapture[buf.index].mMap;
++        aFrame->mBytesUsed =
++            std::min<size_t>(used ? used : mPicture.mSizeImage,
++                             mCapture[buf.index].mLength);
++        aFrame->mCorrupted = buf.flags & V4L2_BUF_FLAG_ERROR;
++        if (last && !mDraining) {
++          mReconfigureAfterLast = true;
++        }
++        return Status::Ok;
++      }
++      if (errno == EPIPE) {
++        if (mDraining) {
++          return Status::Eos;  // LAST already dequeued
++        }
++        // LAST was consumed without a drain: resolution change.
++        if (!ReconfigureCapture()) {
++          return Status::Error;
++        }
++        continue;
++      }
++      if (errno != EAGAIN) {
++        return Fail("DQBUF CAPTURE", errno);
++      }
++    }
++    if (!ReclaimOutput()) {
++      return Status::Error;
++    }
++    int64_t left = deadline - NowMs();
++    if (left <= 0) {
++      return Status::Again;
++    }
++    struct pollfd pfd = {mFd, short(POLLIN | POLLPRI), 0};
++    int r = poll(&pfd, 1, int(left));
++    if (r < 0 && errno != EINTR) {
++      return Fail("poll", errno);
++    }
++    if (pfd.revents & POLLNVAL) {
++      return Fail("poll: invalid fd", 0);
++    }
++    if (pfd.revents & POLLPRI) {
++      PollEvents();
++    }
++    if (r == 0) {
++      return Status::Again;
++    }
++    if ((pfd.revents & POLLERR) && !(pfd.revents & (POLLIN | POLLPRI))) {
++      // Nothing is queued on either side (e.g. the header needs more
++      // data): no picture can arrive until the caller queues more input.
++      return Status::Again;
++    }
++  }
++}
++
++Status Decoder::StartDrain() {
++  if (mFailed) {
++    return Status::Error;
++  }
++  if (!mOutputStreaming || !mCaptureStreaming || mQueuedCount == 0) {
++    mDraining = true;
++    return Status::Eos;
++  }
++  if (mDraining) {
++    return Status::Ok;
++  }
++  struct v4l2_decoder_cmd cmd;
++  memset(&cmd, 0, sizeof(cmd));
++  cmd.cmd = V4L2_DEC_CMD_STOP;
++  if (Ioctl(mFd, VIDIOC_DECODER_CMD, &cmd) < 0) {
++    return Fail("DECODER_CMD STOP", errno);
++  }
++  mDraining = true;
++  return Status::Ok;
++}
++
++Status Decoder::Flush() {
++  if (mFailed) {
++    return Status::Error;
++  }
++  uint32_t type = kCapType;
++  if (mCaptureStreaming && Ioctl(mFd, VIDIOC_STREAMOFF, &type) < 0) {
++    return Fail("STREAMOFF CAPTURE", errno);
++  }
++  type = kOutType;
++  if (mOutputStreaming && Ioctl(mFd, VIDIOC_STREAMOFF, &type) < 0) {
++    return Fail("STREAMOFF OUTPUT", errno);
++  }
++  mOutputStreaming = false;
++  mFreeOutput.clear();
++  for (uint32_t i = 0; i < mOutput.size(); i++) {
++    mOutput[i].mQueued = false;
++    mFreeOutput.push_back(i);
++  }
++  mDraining = false;
++  mQueuedCount = 0;
++  if (mCaptureStreaming) {
++    for (uint32_t i = 0; i < mCapture.size(); i++) {
++      mCapture[i].mQueued = false;
++      if (!QueueCapture(i)) {
++        return Status::Error;
++      }
++    }
++    type = kCapType;
++    if (Ioctl(mFd, VIDIOC_STREAMON, &type) < 0) {
++      mCaptureStreaming = false;
++      return Fail("STREAMON CAPTURE", errno);
++    }
++  }
++  return Status::Ok;
++}
++
++// ---------------------------------------------------------------- de-tiling
++
++void DetileM21SToI420(const uint8_t* aSrc, uint32_t aStride,
++                      uint32_t aAlignedHeight, uint32_t aWidth,
++                      uint32_t aHeight, uint8_t* aY, uint32_t aYStride,
++                      uint8_t* aU, uint32_t aUStride, uint8_t* aV,
++                      uint32_t aVStride) {
++  // Luma: tiles of 16 bytes x 32 rows, 512 bytes each, stored row-major by
++  // tile; a row of tiles spans aStride * 32 bytes.
++  const uint32_t fullTiles = aWidth / 16;
++  const uint32_t tailBytes = aWidth % 16;
++  for (uint32_t y = 0; y < aHeight; y++) {
++    const uint8_t* src = aSrc + size_t(y / 32) * aStride * 32 + (y % 32) * 16;
++    uint8_t* dst = aY + size_t(y) * aYStride;
++    for (uint32_t t = 0; t < fullTiles; t++) {
++#if defined(__aarch64__)
++      vst1q_u8(dst, vld1q_u8(src));
++#else
++      memcpy(dst, src, 16);
++#endif
++      src += 512;
++      dst += 16;
++    }
++    if (tailBytes) {
++      memcpy(dst, src, tailBytes);
++    }
++  }
++
++  // Chroma: interleaved UV, tiles of 16 bytes (8 UV pairs) x 16 rows, 256
++  // bytes each; the chroma area starts after aAlignedHeight luma rows.
++  const uint8_t* uvBase = aSrc + size_t(aStride) * aAlignedHeight;
++  const uint32_t chromaWidth = (aWidth + 1) / 2;
++  const uint32_t chromaHeight = (aHeight + 1) / 2;
++  const uint32_t fullPairs = chromaWidth / 8;
++  const uint32_t tailPairs = chromaWidth % 8;
++  for (uint32_t y = 0; y < chromaHeight; y++) {
++    const uint8_t* src = uvBase + size_t(y / 16) * aStride * 16 + (y % 16) * 16;
++    uint8_t* u = aU + size_t(y) * aUStride;
++    uint8_t* v = aV + size_t(y) * aVStride;
++    for (uint32_t t = 0; t < fullPairs; t++) {
++#if defined(__aarch64__)
++      uint8x8x2_t uv = vld2_u8(src);
++      vst1_u8(u, uv.val[0]);
++      vst1_u8(v, uv.val[1]);
++#else
++      for (int i = 0; i < 8; i++) {
++        u[i] = src[2 * i];
++        v[i] = src[2 * i + 1];
++      }
++#endif
++      src += 256;
++      u += 8;
++      v += 8;
++    }
++    for (uint32_t i = 0; i < tailPairs; i++) {
++      u[i] = src[2 * i];
++      v[i] = src[2 * i + 1];
++    }
++  }
++}
++
++}  // namespace mtkv4l2
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.h b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..c921424b7a82a5089dd215f0a2a169fb6fd5cf4a
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
+@@ -0,0 +1,225 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++// Sorrel: driver for the MediaTek downstream (Android 4.19 "mtk-vcodec-dec")
++// stateful V4L2 M2M video decoder, as found on MT6877 (FuriPhone FLX1s).
++//
++// This file deliberately has no Gecko dependencies so that the very same code
++// can be built into a standalone on-device test tool
++// (sorrel tools/diag/mtkvdec-test). The Gecko glue lives in
++// MtkV4l2VideoDecoder.{h,cpp}.
++//
++// Why a dedicated client instead of FFmpeg's v4l2m2m (see sorrel
++// docs/adr/0002-hw-video-path.md and 0003-mtk-v4l2-decoder.md):
++//  * the downstream driver hands every buffer to the userspace VCU daemon
++//    (vpud) as a dma-buf fd, so both queues must use V4L2_MEMORY_DMABUF;
++//    MMAP buffers (what FFmpeg/GStreamer use) silently never decode;
++//  * dma-bufs come from the legacy ION allocator (/dev/ion) -- the 4.19 kernel
++//    has no dma-heaps;
++//  * CAPTURE QBUF must set v4l2_buffer.reserved = 0xFFFFFFFF ("no general
++//    buffer"), otherwise the driver treats 0 as a dma-buf fd and fails;
++//  * the decoder always outputs the MediaTek tiled layout (M21S: 16x32 luma
++//    tiles, 16x16 interleaved-chroma tiles) and ignores S_FMT NV12, so the
++//    picture has to be de-tiled by the client;
++//  * for H.264/HEVC >= 1920x1088 the VCU picks UFO compression (M2CS/MT21)
++//    unless the Android property vendor.mtk.vdec.frame.layout.mode is 0; UFO
++//    output is a closed format, so it is rejected here and the caller falls
++//    back to software decoding.
++
++#ifndef SORREL_MTK_V4L2_CORE_H_
++#define SORREL_MTK_V4L2_CORE_H_
++
++#include <stddef.h>
++#include <stdint.h>
++
++#include <functional>
++#include <memory>
++#include <string>
++#include <vector>
++
++namespace mtkv4l2 {
++
++enum class Codec : uint8_t { H264, HEVC, VP8, VP9 };
++
++const char* CodecName(Codec aCodec);
++
++// Result of scanning /dev/video* for the MediaTek decoder.
++struct DeviceInfo {
++  std::string mPath;          // e.g. "/dev/video1"
++  bool mH264 = false;         // OUTPUT formats advertised by the driver
++  bool mHEVC = false;
++  bool mVP8 = false;
++  bool mVP9 = false;
++};
++
++// Scan /dev/video* for an M2M (mplane) device whose driver is
++// "mtk-vcodec-dec". Nodes whose sysfs name (when readable) belongs to another
++// driver are skipped without being opened. Returns false if none is usable.
++bool FindDecoderDevice(DeviceInfo* aOut);
++
++struct Options {
++  // Legacy ION heap mask (0x400 = ion_mm_heap, what Codec2 uses on MT6877).
++  uint32_t mIonHeapMask = 1u << 10;
++  // ION_FLAG_CACHED: CPU reads of decoded frames are much faster from cached
++  // memory, at the price of explicit DMA_BUF_IOCTL_SYNC around CPU access.
++  bool mIonCached = true;
++  uint32_t mOutputBuffers = 6;
++  // Extra CAPTURE buffers on top of V4L2_CID_MIN_BUFFERS_FOR_CAPTURE, covers
++  // frames held by the client while it de-tiles.
++  uint32_t mExtraCaptureBuffers = 2;
++  // Optional dma-buf allocator: returns a dma-buf fd of at least aLength
++  // bytes (page multiple) or -1. When empty, buffers come from /dev/ion in
++  // this process (AllocIonDmaBuf with the options above). Firefox's RDD
++  // process sets it so that the parent allocates (no ION in the sandbox).
++  std::function<int(size_t aLength)> mAllocDmaBuf;
++};
++
++// Allocates aLength bytes from legacy ION and returns a dma-buf fd (owned by
++// the caller) or -1 with *aError set. Thread-safe; uses a short-lived ION
++// client per call.
++int AllocIonDmaBuf(size_t aLength, uint32_t aHeapMask, bool aCached,
++                   std::string* aError);
++
++// Geometry of the decoded pictures as reported by the driver.
++struct PictureInfo {
++  uint32_t mFourcc = 0;        // M21S expected
++  uint32_t mCodedWidth = 0;    // multiple of 16
++  uint32_t mCodedHeight = 0;   // multiple of 32 (tiled)
++  uint32_t mBytesPerLine = 0;
++  uint32_t mSizeImage = 0;     // bytes of one (single-plane) frame buffer
++  uint32_t mVisibleWidth = 0;  // from G_SELECTION/G_CROP if available
++  uint32_t mVisibleHeight = 0;
++};
++
++// A decoded picture. Owned by the decoder until Release(mIndex).
++struct Frame {
++  uint32_t mIndex = 0;
++  uint64_t mCookie = 0;        // value passed to Queue() for this picture
++  const uint8_t* mData = nullptr;
++  size_t mBytesUsed = 0;
++  bool mCorrupted = false;     // V4L2_BUF_FLAG_ERROR
++};
++
++enum class Status : uint8_t {
++  Ok,        // operation done / frame returned
++  Again,     // nothing available within the timeout (not an error)
++  Eos,       // drain finished (V4L2_BUF_FLAG_LAST seen)
++  Error,     // fatal; see LastError()
++};
++
++class Decoder {
++ public:
++  // Opens the device and configures the OUTPUT queue (allocates the
++  // bitstream buffers from ION). aWidth/aHeight are the container's hints,
++  // used only to size bitstream buffers. Blocking; returns null on failure.
++  static std::unique_ptr<Decoder> Create(const char* aDevicePath, Codec aCodec,
++                         uint32_t aWidth, uint32_t aHeight,
++                         const Options& aOptions, std::string* aError);
++  ~Decoder();
++
++  Decoder(const Decoder&) = delete;
++  Decoder& operator=(const Decoder&) = delete;
++
++  // Queues one access unit (Annex B for H.264/HEVC, a full frame for VPx).
++  // Waits up to aTimeoutMs for a free bitstream buffer; returns Again on
++  // timeout or early when a decoded picture is waiting to be dequeued.
++  // All methods return Error forever once any of them failed.
++  // aCookie is returned with the decoded picture (carried in the V4L2
++  // timestamp).
++  Status Queue(const uint8_t* aData, size_t aLength, uint64_t aCookie,
++               int aTimeoutMs);
++
++  // Returns a decoded picture if one is ready within aTimeoutMs. After a
++  // StartDrain(), returns Eos once the last picture has been delivered.
++  Status Dequeue(Frame* aFrame, int aTimeoutMs);
++
++  // Gives a picture buffer back to the decoder.
++  Status Release(uint32_t aIndex);
++
++  // Ask the decoder to emit every pending picture (V4L2_DEC_CMD_STOP).
++  // Returns Eos immediately if nothing was ever decoded.
++  Status StartDrain();
++
++  // Drops all queued bitstream and pictures; the next Queue() must start with
++  // a random access point. Keeps buffers allocated.
++  Status Flush();
++
++  // True once the stream header was parsed and pictures can come out.
++  bool CaptureConfigured() const { return mCaptureStreaming; }
++  const PictureInfo& Picture() const { return mPicture; }
++  const std::string& LastError() const { return mLastError; }
++  uint32_t CaptureBufferCount() const {
++    return static_cast<uint32_t>(mCapture.size());
++  }
++
++  // CPU-cache maintenance around reading a picture (no-op for uncached ION).
++  void BeginCpuRead(uint32_t aIndex);
++  void EndCpuRead(uint32_t aIndex);
++
++ private:
++  struct Buffer {
++    int mDmaBufFd = -1;
++    uint8_t* mMap = nullptr;
++    size_t mLength = 0;
++    bool mQueued = false;
++  };
++
++  Decoder(int aFd, Codec aCodec, const Options& aOptions);
++  bool InitOutput(uint32_t aWidth, uint32_t aHeight);
++  bool AllocBuffer(Buffer* aBuf, size_t aLength);
++  void FreeBuffer(Buffer* aBuf);
++  bool QueueCapture(uint32_t aIndex);
++  bool ReclaimOutput();
++  bool TryConfigureCapture();
++  bool ReconfigureCapture();
++  void FreeCapture();
++  void PollEvents();
++  void SyncBuffer(const Buffer& aBuf, bool aStart, bool aWrite);
++  Status Fail(const char* aWhat, int aErrno);
++
++  int mFd;
++  Codec mCodec;
++  Options mOptions;
++  std::vector<Buffer> mOutput;
++  std::vector<uint32_t> mFreeOutput;
++  std::vector<Buffer> mCapture;
++  PictureInfo mPicture;
++  bool mOutputStreaming = false;
++  bool mCaptureStreaming = false;
++  bool mDraining = false;
++  // A picture with V4L2_BUF_FLAG_LAST was returned outside a drain: switch
++  // the CAPTURE queue to the new geometry before dequeuing again.
++  bool mReconfigureAfterLast = false;
++  bool mFailed = false;
++  uint64_t mQueuedCount = 0;
++  std::string mLastError;
++};
++
++// De-tile one M21S picture (luma 16x32 tiles followed by interleaved-UV 16x16
++// tiles, single plane) into planar I420, cropping to aWidth x aHeight.
++// aStride = bytes per line of the tiled source (multiple of 16),
++// aAlignedHeight = luma rows in the source (multiple of 32).
++// Requires aWidth <= aStride and aHeight <= aAlignedHeight.
++void DetileM21SToI420(const uint8_t* aSrc, uint32_t aStride,
++                      uint32_t aAlignedHeight, uint32_t aWidth,
++                      uint32_t aHeight, uint8_t* aY, uint32_t aYStride,
++                      uint8_t* aU, uint32_t aUStride, uint8_t* aV,
++                      uint32_t aVStride);
++
++constexpr uint32_t Fourcc(char a, char b, char c, char d) {
++  return static_cast<uint32_t>(static_cast<uint8_t>(a)) |
++         (static_cast<uint32_t>(static_cast<uint8_t>(b)) << 8) |
++         (static_cast<uint32_t>(static_cast<uint8_t>(c)) << 16) |
++         (static_cast<uint32_t>(static_cast<uint8_t>(d)) << 24);
++}
++
++// MediaTek private CAPTURE formats (downstream videodev2 additions).
++constexpr uint32_t kFourccM21S = Fourcc('M', '2', '1', 'S');  // tiled, 1 plane
++// The driver names HEVC "H265" rather than upstream's "HEVC".
++constexpr uint32_t kFourccH265 = Fourcc('H', '2', '6', '5');
++
++}  // namespace mtkv4l2
++
++#endif  // SORREL_MTK_V4L2_CORE_H_
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..613fdc4423f9ed5071316ac8b3af5b1cf9606a9a
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.cpp
+@@ -0,0 +1,383 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "MtkV4l2DecoderModule.h"
++
++#include <errno.h>
++#include <signal.h>
++#include <stdio.h>
++#include <spawn.h>
++#include <sys/wait.h>
++#include <time.h>
++#include <unistd.h>
++
++#include <algorithm>
++
++#include "MP4Decoder.h"
++#include "MtkV4l2VideoDecoder.h"
++#include "VPXDecoder.h"
++#include "mozilla/Atomics.h"
++#include "mozilla/Logging.h"
++#include "mozilla/Monitor.h"
++#include "mozilla/RDDParent.h"
++#include "mozilla/StaticPrefs_media.h"
++#include "mozilla/TimeStamp.h"
++#include "mozilla/ipc/FileDescriptor.h"
++#include "nsThreadUtils.h"
++
++namespace mozilla {
++
++static LazyLogModule sMtkV4l2ModuleLog("MtkV4l2");
++#define MTK_LOG(...) MOZ_LOG(sMtkV4l2ModuleLog, LogLevel::Debug, (__VA_ARGS__))
++#define MTK_WARN(...) \
++  MOZ_LOG(sMtkV4l2ModuleLog, LogLevel::Warning, (__VA_ARGS__))
++
++namespace {
++
++// Runs aPath with aArgv, no environment, no inherited descriptors beyond
++// stdio, default signal dispositions and an empty signal mask. Waits at most
++// aTimeoutMs, then kills the child. Returns the exit status or -1.
++int RunHelper(const char* aPath, char* const aArgv[], int aTimeoutMs) {
++  posix_spawn_file_actions_t actions;
++  posix_spawnattr_t attr;
++  if (posix_spawn_file_actions_init(&actions) != 0) {
++    return -1;
++  }
++  if (posix_spawnattr_init(&attr) != 0) {
++    posix_spawn_file_actions_destroy(&actions);
++    return -1;
++  }
++  sigset_t empty, all;
++  sigemptyset(&empty);
++  sigfillset(&all);
++  int rv = posix_spawn_file_actions_addclosefrom_np(&actions, 3);
++  if (rv == 0) {
++    rv = posix_spawnattr_setsigmask(&attr, &empty);
++  }
++  if (rv == 0) {
++    rv = posix_spawnattr_setsigdefault(&attr, &all);
++  }
++  if (rv == 0) {
++    rv = posix_spawnattr_setflags(
++        &attr, POSIX_SPAWN_SETSIGMASK | POSIX_SPAWN_SETSIGDEF);
++  }
++  pid_t pid = -1;
++  char* envp[] = {nullptr};
++  if (rv == 0) {
++    rv = posix_spawn(&pid, aPath, &actions, &attr, aArgv, envp);
++  }
++  posix_spawnattr_destroy(&attr);
++  posix_spawn_file_actions_destroy(&actions);
++  if (rv != 0) {
++    MTK_WARN("MtkV4l2: cannot run %s: %d", aPath, rv);
++    return -1;
++  }
++  int status = 0;
++  for (int waited = 0;; waited += 10) {
++    pid_t r = waitpid(pid, &status, WNOHANG);
++    if (r == pid) {
++      return WIFEXITED(status) ? WEXITSTATUS(status) : -1;
++    }
++    if (r < 0 && errno != EINTR) {
++      return -1;
++    }
++    if (waited >= aTimeoutMs) {
++      kill(pid, SIGKILL);
++      while (waitpid(pid, &status, 0) < 0 && errno == EINTR) {
++      }
++      MTK_WARN("MtkV4l2: %s timed out", aPath);
++      return -1;
++    }
++    struct timespec ts = {0, 10 * 1000 * 1000};
++    nanosleep(&ts, nullptr);
++  }
++}
++
++}  // namespace
++
++/* static */
++already_AddRefed<PlatformDecoderModule> MtkV4l2DecoderModule::Create() {
++  if (!StaticPrefs::media_mtk_v4l2_enabled()) {
++    return nullptr;
++  }
++  return do_AddRef(new MtkV4l2DecoderModule());
++}
++
++nsresult MtkV4l2DecoderModule::Startup() {
++  if (!mtkv4l2::FindDecoderDevice(&mDevice)) {
++    MTK_LOG("MtkV4l2DecoderModule: no mtk-vcodec-dec device");
++    return NS_ERROR_NOT_AVAILABLE;
++  }
++  MTK_LOG("MtkV4l2DecoderModule: %s H264=%d HEVC=%d VP8=%d VP9=%d",
++          mDevice.mPath.c_str(), mDevice.mH264, mDevice.mHEVC, mDevice.mVP8,
++          mDevice.mVP9);
++  return NS_OK;
++}
++
++Maybe<mtkv4l2::Codec> MtkV4l2DecoderModule::CodecFor(
++    const nsACString& aMimeType) const {
++  if (MP4Decoder::IsH264(aMimeType) && mDevice.mH264) {
++    return Some(mtkv4l2::Codec::H264);
++  }
++  if (MP4Decoder::IsHEVC(aMimeType) && mDevice.mHEVC &&
++      StaticPrefs::media_hevc_enabled()) {
++    return Some(mtkv4l2::Codec::HEVC);
++  }
++  if (VPXDecoder::IsVP9(aMimeType) && mDevice.mVP9) {
++    return Some(mtkv4l2::Codec::VP9);
++  }
++  if (VPXDecoder::IsVP8(aMimeType) && mDevice.mVP8) {
++    return Some(mtkv4l2::Codec::VP8);
++  }
++  return Nothing();
++}
++
++media::DecodeSupportSet MtkV4l2DecoderModule::SupportsMimeType(
++    const nsACString& aMimeType, DecoderDoctorDiagnostics* aDiagnostics) const {
++  if (CodecFor(aMimeType)) {
++    return media::DecodeSupport::HardwareDecode;
++  }
++  return media::DecodeSupportSet{};
++}
++
++media::DecodeSupportSet MtkV4l2DecoderModule::Supports(
++    const SupportDecoderParams& aParams,
++    DecoderDoctorDiagnostics* aDiagnostics) const {
++  const VideoInfo* info = aParams.mConfig.GetAsVideoInfo();
++  Maybe<mtkv4l2::Codec> codec = CodecFor(aParams.MimeType());
++  if (!info || !codec) {
++    return media::DecodeSupportSet{};
++  }
++  if (aParams.mOptions.contains(
++          CreateDecoderParams::Option::HardwareDecoderNotAllowed)) {
++    return media::DecodeSupportSet{};
++  }
++  // H.264 on this decoder holds ~3 pictures (~100 ms at 30 fps) before
++  // output; real-time streams (WebRTC) stay on the low-latency software path.
++  if (aParams.mOptions.contains(CreateDecoderParams::Option::LowLatency)) {
++    return media::DecodeSupportSet{};
++  }
++  if (info->HasAlpha() || info->mColorDepth != gfx::ColorDepth::COLOR_8) {
++    return media::DecodeSupportSet{};
++  }
++  const int64_t w = info->mImage.width;
++  const int64_t h = info->mImage.height;
++  if (w > 0 && h > 0) {
++    // Hardware limits (ENUM_FRAMESIZES on MT6877): H.264/HEVC/VP9 up to
++    // 4096x2176, VP8 up to 2048x1088; portrait orientation works as well.
++    const int64_t longSide = std::max(w, h);
++    const int64_t shortSide = std::min(w, h);
++    const bool vp8 = *codec == mtkv4l2::Codec::VP8;
++    if (longSide > (vp8 ? 2048 : 4096) || shortSide > (vp8 ? 1088 : 2176)) {
++      return media::DecodeSupportSet{};
++    }
++    // Tiny videos are cheap in software and the hardware has a limited
++    // number of instances.
++    if (w * h < int64_t(StaticPrefs::media_mtk_v4l2_min_pixels())) {
++      return media::DecodeSupportSet{};
++    }
++  }
++  return media::DecodeSupport::HardwareDecode;
++}
++
++RefPtr<PlatformDecoderModule::CreateDecoderPromise>
++MtkV4l2DecoderModule::AsyncCreateDecoder(const CreateDecoderParams& aParams) {
++  if (Supports(SupportDecoderParams(aParams), nullptr).isEmpty()) {
++    return CreateDecoderPromise::CreateAndReject(
++        MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                    "mtk v4l2: unsupported configuration"_ns),
++        __func__);
++  }
++  Maybe<mtkv4l2::Codec> codec = CodecFor(aParams.mConfig.mMimeType);
++  return MtkV4l2VideoDecoder::Create(aParams, mDevice.mPath, *codec);
++}
++
++// Parent process: set once the decoder device has been found.
++static Atomic<bool> sParentDeviceFound(false);
++
++/* static */
++void MtkV4l2DecoderModule::PrepareHardwareInParent() {
++  MOZ_ASSERT(XRE_IsParentProcess());
++  static Atomic<bool> sDone(false);
++  if (!StaticPrefs::media_mtk_v4l2_enabled() || sDone.exchange(true)) {
++    return;
++  }
++  NS_DispatchBackgroundTask(
++      NS_NewRunnableFunction("MtkV4l2DecoderModule::PrepareHardware", [] {
++        mtkv4l2::DeviceInfo device;
++        if (!mtkv4l2::FindDecoderDevice(&device)) {
++          return;
++        }
++        sParentDeviceFound = true;
++        if (!StaticPrefs::media_mtk_v4l2_disable_ufo()) {
++          return;
++        }
++        // The Android property service is reachable through libhybris'
++        // setprop (root-owned, fixed path, constant arguments). The property
++        // is global and not persistent; 0 = plain tiled layout without UFO
++        // compression (see MtkV4l2Core.h). Other users of the vendor decoder
++        // keep working: UFO is an optimisation, not a requirement.
++        static const char kSetprop[] = "/usr/bin/setprop";
++        if (access(kSetprop, X_OK) != 0) {
++          MTK_WARN("MtkV4l2: %s not available, UFO stays on", kSetprop);
++          return;
++        }
++        char arg0[] = "setprop";
++        char arg1[] = "vendor.mtk.vdec.frame.layout.mode";
++        char arg2[] = "0";
++        char* argv[] = {arg0, arg1, arg2, nullptr};
++        int status = RunHelper(kSetprop, argv, 3000);
++        if (status != 0) {
++          MTK_WARN("MtkV4l2: setprop %s=0 failed (%d)", arg1, status);
++        } else {
++          MTK_LOG("MtkV4l2: setprop %s=0 done", arg1);
++        }
++      }));
++}
++
++namespace {
++// MemAvailable from /proc/meminfo in bytes (0 if unreadable: refuse).
++uint64_t MemAvailableBytes() {
++  FILE* f = fopen("/proc/meminfo", "re");
++  if (!f) {
++    return 0;
++  }
++  char line[128];
++  unsigned long long kb = 0;
++  while (fgets(line, sizeof(line), f)) {
++    if (sscanf(line, "MemAvailable: %llu kB", &kb) == 1) {
++      break;
++    }
++  }
++  fclose(f);
++  return uint64_t(kb) * 1024;
++}
++
++// Rendezvous between a decoder thread in RDD and the IPC reply on the RDD
++// main thread. Refcounted so that a late reply after a timeout is harmless.
++class DmaBufRequest final {
++ public:
++  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(DmaBufRequest)
++  void Finish(int aFd) {
++    MonitorAutoLock lock(mMonitor);
++    MOZ_ASSERT(!mDone, "one reply per request");
++    mFd = aFd;
++    mDone = true;
++    lock.NotifyAll();
++  }
++  int Wait(TimeDuration aTimeout) {
++    MonitorAutoLock lock(mMonitor);
++    const TimeStamp deadline = TimeStamp::Now() + aTimeout;
++    while (!mDone) {
++      const TimeDuration left = deadline - TimeStamp::Now();
++      if (left <= TimeDuration()) {
++        return -1;  // a late fd is closed by the destructor
++      }
++      lock.Wait(left);
++    }
++    return std::exchange(mFd, -1);
++  }
++
++ private:
++  ~DmaBufRequest() {
++    if (mFd >= 0) {
++      close(mFd);
++    }
++  }
++  Monitor mMonitor{"MtkV4l2DmaBufRequest"};
++  bool mDone MOZ_GUARDED_BY(mMonitor) = false;
++  int mFd MOZ_GUARDED_BY(mMonitor) = -1;
++};
++}  // namespace
++
++/* static */
++int MtkV4l2DecoderModule::AllocateDmaBufViaParent(size_t aLength) {
++  MOZ_ASSERT(XRE_IsRDDProcess());
++  MOZ_ASSERT(!NS_IsMainThread());
++  RefPtr<DmaBufRequest> request = new DmaBufRequest();
++  nsresult rv = NS_DispatchToMainThread(NS_NewRunnableFunction(
++      "MtkV4l2DecoderModule::AllocateDmaBufViaParent",
++      [request, aLength]() {
++        RDDParent* rdd = RDDParent::GetSingleton();
++        if (!rdd) {
++          request->Finish(-1);
++          return;
++        }
++        rdd->SendAllocateMtkIonBuffer(uint64_t(aLength))
++            ->Then(
++                GetMainThreadSerialEventTarget(), __func__,
++                [request](Maybe<ipc::FileDescriptor>&& aFd) {
++                  int fd = -1;
++                  if (aFd) {
++                    fd = aFd->TakePlatformHandle().release();
++                  }
++                  request->Finish(fd);
++                },
++                [request](ipc::ResponseRejectReason) { request->Finish(-1); });
++      }));
++  if (NS_FAILED(rv)) {
++    return -1;
++  }
++  return request->Wait(TimeDuration::FromSeconds(2));
++}
++
++/* static */
++RefPtr<MtkV4l2DecoderModule::DmaBufPromise>
++MtkV4l2DecoderModule::AllocateDmaBufForRdd(uint64_t aLength) {
++  MOZ_ASSERT(NS_IsMainThread());
++  // Upper bounds: one picture (MtkV4l2Core: 64 MiB) or bitstream buffer; at
++  // most 256 buffers / 1 GiB per 10 s (a 4K VP9 stream uses 29 buffers,
++  // ~310 MiB), and never below 1 GiB of available memory: ION memory is not
++  // charged to the RDD process, so a compromised RDD must not be able to
++  // exhaust the system through the parent.
++  constexpr uint64_t kMaxBuffer = 64ull << 20;
++  constexpr uint32_t kMaxPerWindow = 256;
++  constexpr uint64_t kMaxBytesPerWindow = 1ull << 30;
++  static TimeStamp sWindowStart;
++  static uint32_t sCount = 0;
++  static uint64_t sBytes = 0;
++  if (!StaticPrefs::media_mtk_v4l2_enabled() || !sParentDeviceFound ||
++      aLength == 0 || aLength > kMaxBuffer) {
++    MTK_WARN("MtkV4l2: refused dma-buf request of %" PRIu64 " bytes", aLength);
++    return DmaBufPromise::CreateAndReject(false, __func__);
++  }
++  const TimeStamp now = TimeStamp::Now();
++  if (sWindowStart.IsNull() ||
++      now - sWindowStart > TimeDuration::FromSeconds(10)) {
++    sWindowStart = now;
++    sCount = 0;
++    sBytes = 0;
++  }
++  if (++sCount > kMaxPerWindow || (sBytes += aLength) > kMaxBytesPerWindow) {
++    MTK_WARN("MtkV4l2: dma-buf request rate limit hit");
++    return DmaBufPromise::CreateAndReject(false, __func__);
++  }
++  nsCOMPtr<nsISerialEventTarget> queue;
++  if (NS_FAILED(NS_CreateBackgroundTaskQueue("MtkV4l2DmaBufAlloc",
++                                             getter_AddRefs(queue)))) {
++    return DmaBufPromise::CreateAndReject(false, __func__);
++  }
++  return InvokeAsync(queue, __func__, [aLength]() {
++    const mtkv4l2::Options defaults;
++    std::string error;
++    const size_t length = (size_t(aLength) + 4095) & ~size_t(4095);
++    if (MemAvailableBytes() < uint64_t(length) + (1ull << 30)) {
++      MTK_WARN("MtkV4l2: refused dma-buf request, low memory");
++      return DmaBufPromise::CreateAndReject(false, __func__);
++    }
++    int fd = mtkv4l2::AllocIonDmaBuf(length, defaults.mIonHeapMask,
++                                     defaults.mIonCached, &error);
++    if (fd < 0) {
++      MTK_WARN("MtkV4l2: %s", error.c_str());
++      return DmaBufPromise::CreateAndReject(false, __func__);
++    }
++    return DmaBufPromise::CreateAndResolve(UniqueFileHandle(fd), __func__);
++  });
++}
++
++}  // namespace mozilla
++
++#undef MTK_LOG
++#undef MTK_WARN
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..78b5e86fa9fb3b8814076a8bfe9fdc1eb9ae50be
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2DecoderModule.h
+@@ -0,0 +1,69 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2DECODERMODULE_H_
++#define DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2DECODERMODULE_H_
++
++#include "MtkV4l2Core.h"
++#include "PlatformDecoderModule.h"
++#include "mozilla/MozPromise.h"
++#include "mozilla/UniquePtrExtensions.h"
++
++namespace mozilla {
++
++// Sorrel: PDM for the MediaTek "mtk-vcodec-dec" stateful V4L2 decoder
++// (MT6877 / FuriPhone FLX1s). Created in the RDD process only; it is inert
++// on any machine without that device. Controlled by media.mtk-v4l2.enabled.
++class MtkV4l2DecoderModule final : public PlatformDecoderModule {
++ public:
++  static already_AddRefed<PlatformDecoderModule> Create();
++
++  // Parent process, before the RDD process is launched: switch the VCU's
++  // frame-buffer compression (UFO) off so that >= 1080p H.264/HEVC come out
++  // in the readable M21S layout. See MtkV4l2Core.h. Fire-and-forget; safe to
++  // call repeatedly and on machines without the device.
++  static void PrepareHardwareInParent();
++
++  // Decoder buffers are dma-bufs from the legacy ION allocator. The sandboxed
++  // RDD process has no access to /dev/ion; the parent allocates on its
++  // behalf (PRDD AllocateMtkIonBuffer) and passes the dma-buf fd back.
++  //
++  // RDD process, any thread but the main thread: blocking round trip to the
++  // parent (2 s timeout). Returns an owned dma-buf fd or -1.
++  static int AllocateDmaBufViaParent(size_t aLength);
++  // Parent process, main thread (RDDChild::RecvAllocateMtkIonBuffer):
++  // validates the request (pref, device present, size, rate limit), then
++  // allocates on a background task queue. Heap and caching are chosen here,
++  // not by the RDD process.
++  using DmaBufPromise =
++      MozPromise<UniqueFileHandle, bool, /* IsExclusive */ true>;
++  static RefPtr<DmaBufPromise> AllocateDmaBufForRdd(uint64_t aLength);
++
++  const char* Name() const override { return "MtkV4l2"; }
++  nsresult Startup() override;
++
++  media::DecodeSupportSet SupportsMimeType(
++      const nsACString& aMimeType,
++      DecoderDoctorDiagnostics* aDiagnostics) const override;
++  media::DecodeSupportSet Supports(
++      const SupportDecoderParams& aParams,
++      DecoderDoctorDiagnostics* aDiagnostics) const override;
++
++ protected:
++  RefPtr<CreateDecoderPromise> AsyncCreateDecoder(
++      const CreateDecoderParams& aParams) override;
++
++ private:
++  MtkV4l2DecoderModule() = default;
++  ~MtkV4l2DecoderModule() = default;
++
++  Maybe<mtkv4l2::Codec> CodecFor(const nsACString& aMimeType) const;
++
++  mtkv4l2::DeviceInfo mDevice;
++};
++
++}  // namespace mozilla
++
++#endif  // DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2DECODERMODULE_H_
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
+new file mode 100644
+index 0000000000000000000000000000000000000000..6f1807cea41fe6abf0320cf3d3320bbef9ff91da
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
+@@ -0,0 +1,557 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#include "MtkV4l2VideoDecoder.h"
++
++#include "MtkV4l2DecoderModule.h"
++
++#include <algorithm>
++
++#include "ImageContainer.h"
++#include "MediaInfo.h"
++#include "VideoUtils.h"
++#include "mozilla/Logging.h"
++#include "mozilla/TaskQueue.h"
++#include "mozilla/TimeStamp.h"
++#include "mozilla/layers/TextureClient.h"
++
++namespace mozilla {
++
++static LazyLogModule sMtkV4l2Log("MtkV4l2");
++#define MTK_LOG(...) MOZ_LOG(sMtkV4l2Log, LogLevel::Debug, (__VA_ARGS__))
++#define MTK_LOGV(...) MOZ_LOG(sMtkV4l2Log, LogLevel::Verbose, (__VA_ARGS__))
++
++using media::TimeUnit;
++
++namespace {
++// How long one Decode() may wait for the hardware to accept a bitstream
++// buffer before the decoder is declared stuck (which triggers the software
++// fallback in MediaFormatReader).
++constexpr int kQueueBudgetMs = 1000;
++// Drain: how long to wait for the last picture after DECODER_CMD_STOP.
++constexpr int kDrainTimeoutMs = 1000;
++// Pictures that the hardware never returned (dropped/corrupt input) leave
++// stale entries behind; anything this far behind the newest output is gone.
++constexpr uint64_t kMaxPendingLag = 64;
++// After a flush the hardware needs a random access point. A stream that
++// never marks one (or is not decodable from one) goes to software instead
++// of playing nothing.
++constexpr uint32_t kMaxSkippedBeforeKeyframe = 300;
++
++uint32_t AlignUp(uint32_t aValue, uint32_t aAlign) {
++  return (aValue + aAlign - 1) & ~(aAlign - 1);
++}
++}  // namespace
++
++MtkV4l2VideoDecoder::MtkV4l2VideoDecoder(const CreateDecoderParams& aParams,
++                                         const std::string& aDevicePath,
++                                         mtkv4l2::Codec aCodec)
++    : mImageContainer(aParams.mImageContainer),
++      mImageAllocator(aParams.mKnowsCompositor),
++      mTaskQueue(TaskQueue::Create(
++          GetMediaThreadPool(MediaThreadType::PLATFORM_DECODER),
++          "MtkV4l2VideoDecoder")),
++      mInfo(aParams.VideoConfig()),
++      mDevicePath(aDevicePath),
++      mCodec(aCodec) {}
++
++MtkV4l2VideoDecoder::~MtkV4l2VideoDecoder() = default;
++
++nsCString MtkV4l2VideoDecoder::GetCodecName() const {
++  switch (mCodec) {
++    case mtkv4l2::Codec::H264:
++      return "h264"_ns;
++    case mtkv4l2::Codec::HEVC:
++      return "hevc"_ns;
++    case mtkv4l2::Codec::VP8:
++      return "vp8"_ns;
++    case mtkv4l2::Codec::VP9:
++      return "vp9"_ns;
++  }
++  return "unknown"_ns;
++}
++
++MediaDataDecoder::ConversionRequired MtkV4l2VideoDecoder::NeedsConversion()
++    const {
++  return (mCodec == mtkv4l2::Codec::H264 || mCodec == mtkv4l2::Codec::HEVC)
++             ? ConversionRequired::kNeedAnnexB
++             : ConversionRequired::kNeedNone;
++}
++
++MediaResult MtkV4l2VideoDecoder::CoreError(const char* aWhat) const {
++  nsPrintfCString msg("%s: %s", aWhat,
++                      mCore ? mCore->LastError().c_str() : "no decoder");
++  MTK_LOG("MtkV4l2VideoDecoder(%p) error %s", this, msg.get());
++  // DECODE_ERR (not FATAL) lets MediaFormatReader retry with a software
++  // decoder: on Linux a decode error from a hardware decoder disables
++  // hardware decoding for that track.
++  return MediaResult(NS_ERROR_DOM_MEDIA_DECODE_ERR, msg);
++}
++
++/* static */
++RefPtr<PlatformDecoderModule::CreateDecoderPromise> MtkV4l2VideoDecoder::Create(
++    const CreateDecoderParams& aParams, const std::string& aDevicePath,
++    mtkv4l2::Codec aCodec) {
++  RefPtr<MtkV4l2VideoDecoder> decoder =
++      new MtkV4l2VideoDecoder(aParams, aDevicePath, aCodec);
++  // Open the hardware now rather than in Init(): a failure here (all
++  // hardware instances busy, ION exhausted, VCU daemon not running) rejects
++  // the creation, and PDMFactory then simply tries the next (software)
++  // module. An Init() failure would end playback instead.
++  return InvokeAsync(decoder->mTaskQueue, __func__,
++                     [decoder]() { return decoder->OpenHardware(); })
++      ->Then(
++          GetCurrentSerialEventTarget(), __func__,
++          [decoder](TrackInfo::TrackType) {
++            return PlatformDecoderModule::CreateDecoderPromise::
++                CreateAndResolve(decoder, __func__);
++          },
++          [decoder](const MediaResult& aError) {
++            decoder->Shutdown();
++            return PlatformDecoderModule::CreateDecoderPromise::
++                CreateAndReject(aError, __func__);
++          });
++}
++
++RefPtr<MediaDataDecoder::InitPromise> MtkV4l2VideoDecoder::OpenHardware() {
++  MOZ_ASSERT(mTaskQueue->IsOnCurrentThread());
++  MOZ_ASSERT(!mCore);
++  // Blocking (device open + bitstream buffer allocation); runs on the
++  // decoder's own task queue in the platform-decoder pool.
++  std::string error;
++  mtkv4l2::Options options;
++  if (XRE_IsRDDProcess()) {
++    // The sandbox has no ION access: buffers come from the parent process.
++    // After one refusal/timeout, fail fast instead of waiting per buffer.
++    auto failed = std::make_shared<bool>(false);
++    options.mAllocDmaBuf = [failed](size_t aLength) {
++      if (*failed) {
++        return -1;
++      }
++      int fd = MtkV4l2DecoderModule::AllocateDmaBufViaParent(aLength);
++      *failed = fd < 0;
++      return fd;
++    };
++  }
++  mCore = mtkv4l2::Decoder::Create(
++      mDevicePath.c_str(), mCodec, uint32_t(std::max(mInfo.mImage.width, 0)),
++      uint32_t(std::max(mInfo.mImage.height, 0)), options, &error);
++  if (!mCore) {
++    MTK_LOG("MtkV4l2VideoDecoder(%p) open failed: %s", this, error.c_str());
++    return InitPromise::CreateAndReject(
++        MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR,
++                    nsPrintfCString("mtk v4l2: %s", error.c_str())),
++        __func__);
++  }
++  MTK_LOG("MtkV4l2VideoDecoder(%p) init %s %dx%d on %s", this,
++          mtkv4l2::CodecName(mCodec), mInfo.mImage.width, mInfo.mImage.height,
++          mDevicePath.c_str());
++  return InitPromise::CreateAndResolve(TrackInfo::kVideoTrack, __func__);
++}
++
++RefPtr<MediaDataDecoder::InitPromise> MtkV4l2VideoDecoder::Init() {
++  RefPtr<MtkV4l2VideoDecoder> self = this;
++  return InvokeAsync(mTaskQueue, __func__, [self]() {
++    if (!self->mCore) {
++      return InitPromise::CreateAndReject(
++          MediaResult(NS_ERROR_DOM_MEDIA_FATAL_ERR, "mtk v4l2: not open"_ns),
++          __func__);
++    }
++    return InitPromise::CreateAndResolve(TrackInfo::kVideoTrack, __func__);
++  });
++}
++
++RefPtr<MediaDataDecoder::DecodePromise> MtkV4l2VideoDecoder::Decode(
++    MediaRawData* aSample) {
++  return InvokeAsync<MediaRawData*>(mTaskQueue, this, __func__,
++                                    &MtkV4l2VideoDecoder::ProcessDecode,
++                                    aSample);
++}
++
++RefPtr<MediaDataDecoder::DecodePromise> MtkV4l2VideoDecoder::ProcessDecode(
++    MediaRawData* aSample) {
++  MOZ_ASSERT(mTaskQueue->IsOnCurrentThread());
++  if (!mCore) {
++    return DecodePromise::CreateAndReject(CoreError("Decode"), __func__);
++  }
++  if (mDraining) {
++    // A previous drain did not complete; start over cleanly.
++    MediaResult rv = ResetStream();
++    if (NS_FAILED(rv)) {
++      return DecodePromise::CreateAndReject(rv, __func__);
++    }
++  }
++  if (aSample->Size() == 0) {
++    // An empty OUTPUT buffer would mean end-of-stream to the hardware.
++    return DecodePromise::CreateAndResolve(DecodedData(), __func__);
++  }
++  if (mWaitForKeyframe) {
++    if (!aSample->mKeyframe) {
++      if (++mSkippedBeforeKeyframe > kMaxSkippedBeforeKeyframe) {
++        return DecodePromise::CreateAndReject(
++            MediaResult(NS_ERROR_DOM_MEDIA_DECODE_ERR,
++                        "mtk v4l2: no key frame"_ns),
++            __func__);
++      }
++      MTK_LOGV("MtkV4l2VideoDecoder(%p) skipping non-key sample before the "
++               "first key frame",
++               this);
++      return DecodePromise::CreateAndResolve(DecodedData(), __func__);
++    }
++    mWaitForKeyframe = false;
++    mSkippedBeforeKeyframe = 0;
++  }
++
++  const uint64_t cookie = ++mNextCookie;
++  SampleInfo& info = mPending[cookie];
++  info.mOffset = aSample->mOffset;
++  info.mTime = aSample->mTime;
++  info.mDuration = aSample->mDuration;
++  info.mTimecode = aSample->mTimecode;
++  info.mKeyframe = aSample->mKeyframe;
++
++  DecodedData results;
++  const TimeStamp deadline =
++      TimeStamp::Now() + TimeDuration::FromMilliseconds(kQueueBudgetMs);
++  for (;;) {
++    const int left =
++        std::max(0, int((deadline - TimeStamp::Now()).ToMilliseconds()));
++    // Waits for a free bitstream buffer, or returns early when a decoded
++    // picture has to be collected first.
++    mtkv4l2::Status s =
++        mCore->Queue(aSample->Data(), aSample->Size(), cookie, left);
++    if (s == mtkv4l2::Status::Ok) {
++      break;
++    }
++    if (s == mtkv4l2::Status::Error) {
++      mPending.erase(cookie);
++      return DecodePromise::CreateAndReject(CoreError("Queue"), __func__);
++    }
++    MediaResult rv = CollectFrames(results, 0);
++    if (NS_FAILED(rv)) {
++      mPending.erase(cookie);
++      return DecodePromise::CreateAndReject(rv, __func__);
++    }
++    if (TimeStamp::Now() >= deadline) {
++      mPending.erase(cookie);
++      return DecodePromise::CreateAndReject(
++          MediaResult(NS_ERROR_DOM_MEDIA_DECODE_ERR,
++                      "mtk v4l2: decoder stalled"_ns),
++          __func__);
++    }
++  }
++
++  MediaResult rv = CollectFrames(results, 0);
++  if (NS_FAILED(rv)) {
++    return DecodePromise::CreateAndReject(rv, __func__);
++  }
++  return DecodePromise::CreateAndResolve(std::move(results), __func__);
++}
++
++MediaResult MtkV4l2VideoDecoder::CollectFrames(DecodedData& aResults,
++                                               int aFirstTimeoutMs) {
++  int timeout = aFirstTimeoutMs;
++  for (;;) {
++    mtkv4l2::Frame frame;
++    mtkv4l2::Status s = mCore->Dequeue(&frame, timeout);
++    timeout = 0;
++    switch (s) {
++      case mtkv4l2::Status::Ok: {
++        MediaResult rv = OutputFrame(frame, aResults);
++        if (NS_FAILED(rv)) {
++          return rv;
++        }
++        break;
++      }
++      case mtkv4l2::Status::Again:
++      case mtkv4l2::Status::Eos:
++        return NS_OK;
++      case mtkv4l2::Status::Error:
++        return CoreError("Dequeue");
++    }
++  }
++}
++
++MediaResult MtkV4l2VideoDecoder::OutputFrame(const mtkv4l2::Frame& aFrame,
++                                             DecodedData& aResults) {
++  // The picture is copied out below, so its buffer goes straight back to the
++  // hardware; a failed requeue would shrink the pool and stall later.
++  MediaResult rv = ConvertFrame(aFrame, aResults);
++  if (mCore->Release(aFrame.mIndex) == mtkv4l2::Status::Error &&
++      NS_SUCCEEDED(rv)) {
++    rv = CoreError("Release");
++  }
++  return rv;
++}
++
++MediaResult MtkV4l2VideoDecoder::ConvertFrame(const mtkv4l2::Frame& aFrame,
++                                              DecodedData& aResults) {
++  auto it = mPending.find(aFrame.mCookie);
++  if (it == mPending.end()) {
++    MTK_LOG("MtkV4l2VideoDecoder(%p) picture with unknown cookie %" PRIu64,
++            this, aFrame.mCookie);
++    return NS_OK;
++  }
++  SampleInfo info = it->second;
++  mPending.erase(it);
++  while (!mPending.empty() &&
++         mPending.begin()->first + kMaxPendingLag < aFrame.mCookie) {
++    mPending.erase(mPending.begin());
++  }
++
++  if (aFrame.mCorrupted) {
++    // The hardware flagged the picture; drop it. Persistent corruption shows
++    // up as a stall or a decode error, which triggers the software fallback.
++    if (++mCorruptedFrames % 30 == 1) {
++      MTK_LOG("MtkV4l2VideoDecoder(%p) corrupted picture (%u so far)", this,
++              mCorruptedFrames);
++    }
++    return NS_OK;
++  }
++
++  const mtkv4l2::PictureInfo& pic = mCore->Picture();
++  const uint32_t width = pic.mVisibleWidth;
++  const uint32_t height = pic.mVisibleHeight;
++  if (!width || !height || aFrame.mBytesUsed < pic.mSizeImage) {
++    return MediaResult(NS_ERROR_DOM_MEDIA_DECODE_ERR,
++                       "mtk v4l2: short picture buffer"_ns);
++  }
++
++  RefPtr<VideoData> v = CreateDirect(aFrame, info, width, height);
++  if (!v) {
++    v = CreateCopy(aFrame, info, width, height);
++  }
++  if (!v) {
++    return MediaResult(NS_ERROR_OUT_OF_MEMORY,
++                       "mtk v4l2: cannot allocate video frame"_ns);
++  }
++  MTK_LOGV("MtkV4l2VideoDecoder(%p) output %" PRId64 " us %ux%u", this,
++           info.mTime.ToMicroseconds(), width, height);
++  aResults.AppendElement(std::move(v));
++  return NS_OK;
++}
++
++static layers::PlanarYCbCrData MakePlanarData(const VideoInfo& aInfo,
++                                              uint32_t aWidth,
++                                              uint32_t aHeight) {
++  layers::PlanarYCbCrData data;
++  const uint32_t cw = (aWidth + 1) / 2;
++  data.mYStride = int32_t(AlignUp(aWidth, 32));
++  data.mCbCrStride = int32_t(AlignUp(cw, 32));
++  data.mChromaSubsampling = gfx::ChromaSubsampling::HALF_WIDTH_AND_HEIGHT;
++  data.mPictureRect = aInfo.ScaledImageRect(aWidth, aHeight);
++  data.mStereoMode = aInfo.mStereoMode;
++  data.mYUVColorSpace =
++      aInfo.mColorSpace
++          ? *aInfo.mColorSpace
++          : DefaultColorSpace(gfx::IntSize(int32_t(aWidth), int32_t(aHeight)));
++  data.mColorDepth = gfx::ColorDepth::COLOR_8;
++  data.mColorRange = aInfo.mColorRange;
++  data.mColorPrimaries =
++      aInfo.mColorPrimaries.valueOr(gfx::ColorSpace2::UNKNOWN);
++  if (aInfo.mTransferFunction) {
++    data.mTransferFunction = *aInfo.mTransferFunction;
++  }
++  return data;
++}
++
++already_AddRefed<VideoData> MtkV4l2VideoDecoder::CreateDirect(
++    const mtkv4l2::Frame& aFrame, const SampleInfo& aInfo, uint32_t aWidth,
++    uint32_t aHeight) {
++  if (!mImageContainer || !mImageAllocator) {
++    return nullptr;
++  }
++  RefPtr<layers::PlanarYCbCrImage> image =
++      mImageContainer->CreatePlanarYCbCrImage();
++  if (!image) {
++    return nullptr;
++  }
++  image->SetColorDepth(gfx::ColorDepth::COLOR_8);
++  layers::PlanarYCbCrData data = MakePlanarData(mInfo, aWidth, aHeight);
++  const uint32_t cw = (aWidth + 1) / 2;
++  const uint32_t ch = (aHeight + 1) / 2;
++  if (NS_FAILED(image->CreateEmptyBuffer(
++          data, gfx::IntSize(int32_t(aWidth), int32_t(aHeight)),
++          gfx::IntSize(int32_t(cw), int32_t(ch))))) {
++    return nullptr;
++  }
++  RefPtr<layers::TextureClient> texture =
++      image->GetTextureClient(mImageAllocator);
++  if (!texture || !texture->Lock(layers::OpenMode::OPEN_WRITE)) {
++    return nullptr;
++  }
++  layers::MappedYCbCrTextureData mapped;
++  bool ok = texture->BorrowMappedYCbCrData(mapped) && mapped.y.data &&
++            mapped.cb.data && mapped.cr.data &&
++            mapped.y.stride >= int32_t(aWidth) &&
++            mapped.cb.stride >= int32_t(cw) &&
++            mapped.cr.stride >= int32_t(cw) &&
++            mapped.y.size.width >= int32_t(aWidth) &&
++            mapped.y.size.height >= int32_t(aHeight) &&
++            mapped.cb.size.width >= int32_t(cw) &&
++            mapped.cb.size.height >= int32_t(ch) &&
++            mapped.cr.size.width >= int32_t(cw) &&
++            mapped.cr.size.height >= int32_t(ch);
++  if (ok) {
++    const mtkv4l2::PictureInfo& pic = mCore->Picture();
++    mCore->BeginCpuRead(aFrame.mIndex);
++    mtkv4l2::DetileM21SToI420(
++        aFrame.mData, pic.mBytesPerLine, pic.mCodedHeight, aWidth, aHeight,
++        mapped.y.data, uint32_t(mapped.y.stride), mapped.cb.data,
++        uint32_t(mapped.cb.stride), mapped.cr.data,
++        uint32_t(mapped.cr.stride));
++    mCore->EndCpuRead(aFrame.mIndex);
++  }
++  texture->Unlock();
++  if (!ok) {
++    return nullptr;
++  }
++  return VideoData::CreateFromImage(mInfo.mDisplay, aInfo.mOffset,
++                                    aInfo.mTime, aInfo.mDuration, image,
++                                    aInfo.mKeyframe, aInfo.mTimecode);
++}
++
++already_AddRefed<VideoData> MtkV4l2VideoDecoder::CreateCopy(
++    const mtkv4l2::Frame& aFrame, const SampleInfo& aInfo, uint32_t aWidth,
++    uint32_t aHeight) {
++  const uint32_t cw = (aWidth + 1) / 2;
++  const uint32_t ch = (aHeight + 1) / 2;
++  const size_t ySize = size_t(aWidth) * aHeight;
++  const size_t cSize = size_t(cw) * ch;
++  const size_t total = ySize + 2 * cSize;
++  if (mCopyBufferSize < total) {
++    mCopyBuffer = MakeUniqueFallible<uint8_t[]>(total);
++    mCopyBufferSize = mCopyBuffer ? total : 0;
++    if (!mCopyBuffer) {
++      return nullptr;
++    }
++  }
++  uint8_t* y = mCopyBuffer.get();
++  uint8_t* u = y + ySize;
++  uint8_t* v = u + cSize;
++  const mtkv4l2::PictureInfo& pic = mCore->Picture();
++  mCore->BeginCpuRead(aFrame.mIndex);
++  mtkv4l2::DetileM21SToI420(aFrame.mData, pic.mBytesPerLine,
++                            pic.mCodedHeight, aWidth, aHeight, y, aWidth, u,
++                            cw, v, cw);
++  mCore->EndCpuRead(aFrame.mIndex);
++
++  VideoData::YCbCrBuffer b;
++  b.mPlanes[0] = {y, aWidth, aHeight, aWidth, 0};
++  b.mPlanes[1] = {u, cw, ch, cw, 0};
++  b.mPlanes[2] = {v, cw, ch, cw, 0};
++  layers::PlanarYCbCrData data = MakePlanarData(mInfo, aWidth, aHeight);
++  b.mYUVColorSpace = data.mYUVColorSpace;
++  b.mColorPrimaries = data.mColorPrimaries;
++  b.mColorDepth = gfx::ColorDepth::COLOR_8;
++  b.mColorRange = data.mColorRange;
++  b.mChromaSubsampling = gfx::ChromaSubsampling::HALF_WIDTH_AND_HEIGHT;
++  Result<already_AddRefed<VideoData>, MediaResult> r =
++      VideoData::CreateAndCopyData(mInfo, mImageContainer, aInfo.mOffset,
++                                   aInfo.mTime, aInfo.mDuration, b,
++                                   aInfo.mKeyframe, aInfo.mTimecode,
++                                   data.mPictureRect, mImageAllocator);
++  if (r.isErr()) {
++    return nullptr;
++  }
++  return r.unwrap();
++}
++
++MediaResult MtkV4l2VideoDecoder::ResetStream() {
++  mPending.clear();
++  mWaitForKeyframe = true;
++  mSkippedBeforeKeyframe = 0;
++  mDraining = false;
++  if (mCore && mCore->Flush() == mtkv4l2::Status::Error) {
++    return CoreError("Flush");
++  }
++  return NS_OK;
++}
++
++RefPtr<MediaDataDecoder::DecodePromise> MtkV4l2VideoDecoder::Drain() {
++  return InvokeAsync(mTaskQueue, this, __func__,
++                     &MtkV4l2VideoDecoder::ProcessDrain);
++}
++
++RefPtr<MediaDataDecoder::DecodePromise> MtkV4l2VideoDecoder::ProcessDrain() {
++  MOZ_ASSERT(mTaskQueue->IsOnCurrentThread());
++  DecodedData results;
++  if (!mCore) {
++    return DecodePromise::CreateAndResolve(std::move(results), __func__);
++  }
++  if (!mDraining) {
++    mtkv4l2::Status s = mCore->StartDrain();
++    if (s == mtkv4l2::Status::Error) {
++      return DecodePromise::CreateAndReject(CoreError("Drain"), __func__);
++    }
++    mDraining = true;
++    if (s == mtkv4l2::Status::Eos) {
++      MediaResult rv = ResetStream();
++      if (NS_FAILED(rv)) {
++        return DecodePromise::CreateAndReject(rv, __func__);
++      }
++      return DecodePromise::CreateAndResolve(std::move(results), __func__);
++    }
++  }
++  // Return everything up to the LAST buffer in one go; the next Drain() call
++  // then finds the stream reset and resolves empty, which ends the drain.
++  for (;;) {
++    mtkv4l2::Frame frame;
++    mtkv4l2::Status s = mCore->Dequeue(&frame, kDrainTimeoutMs);
++    if (s == mtkv4l2::Status::Ok) {
++      MediaResult rv = OutputFrame(frame, results);
++      if (NS_FAILED(rv)) {
++        return DecodePromise::CreateAndReject(rv, __func__);
++      }
++      continue;
++    }
++    if (s == mtkv4l2::Status::Error) {
++      return DecodePromise::CreateAndReject(CoreError("Drain"), __func__);
++    }
++    if (s == mtkv4l2::Status::Again) {
++      // No picture for kDrainTimeoutMs: the hardware is stuck and would
++      // silently lose the tail of the stream. Let software take over.
++      return DecodePromise::CreateAndReject(
++          MediaResult(NS_ERROR_DOM_MEDIA_DECODE_ERR,
++                      "mtk v4l2: drain timed out"_ns),
++          __func__);
++    }
++    break;  // Eos
++  }
++  // MediaFormatReader re-seeks to a key frame after a drain that was not at
++  // the end of the stream, so a full reset here loses nothing.
++  MediaResult rv = ResetStream();
++  if (NS_FAILED(rv)) {
++    return DecodePromise::CreateAndReject(rv, __func__);
++  }
++  return DecodePromise::CreateAndResolve(std::move(results), __func__);
++}
++
++RefPtr<MediaDataDecoder::FlushPromise> MtkV4l2VideoDecoder::Flush() {
++  RefPtr<MtkV4l2VideoDecoder> self = this;
++  return InvokeAsync(mTaskQueue, __func__, [self]() {
++    MediaResult rv = self->ResetStream();
++    if (NS_FAILED(rv)) {
++      return FlushPromise::CreateAndReject(rv, __func__);
++    }
++    return FlushPromise::CreateAndResolve(true, __func__);
++  });
++}
++
++RefPtr<ShutdownPromise> MtkV4l2VideoDecoder::Shutdown() {
++  RefPtr<MtkV4l2VideoDecoder> self = this;
++  return InvokeAsync(mTaskQueue, __func__, [self]() {
++    self->mCore = nullptr;
++    self->mPending.clear();
++    self->mCopyBuffer = nullptr;
++    self->mCopyBufferSize = 0;
++    return self->mTaskQueue->BeginShutdown();
++  });
++}
++
++}  // namespace mozilla
++
++#undef MTK_LOG
++#undef MTK_LOGV
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c09bb745a6ad80e2933d769a8c3e2c14b524247
+--- /dev/null
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
+@@ -0,0 +1,105 @@
++/* -*- Mode: C++; tab-width: 2; indent-tabs-mode: nil; c-basic-offset: 2 -*- */
++/* This Source Code Form is subject to the terms of the Mozilla Public
++ * License, v. 2.0. If a copy of the MPL was not distributed with this
++ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
++
++#ifndef DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2VIDEODECODER_H_
++#define DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2VIDEODECODER_H_
++
++#include <map>
++
++#include "MtkV4l2Core.h"
++#include "PlatformDecoderModule.h"
++#include "mozilla/UniquePtr.h"
++
++namespace mozilla {
++
++namespace layers {
++class PlanarYCbCrImage;
++}
++
++DDLoggedTypeDeclNameAndBase(MtkV4l2VideoDecoder, MediaDataDecoder);
++
++// Hardware video decoder for the MediaTek "mtk-vcodec-dec" V4L2 device
++// (Sorrel, FuriPhone FLX1s). Runs in the RDD process. Decoded pictures come
++// out MediaTek-tiled (M21S) in ION memory and are de-tiled straight into the
++// shared-memory YCbCr image that is sent to the compositor (one CPU pass).
++class MtkV4l2VideoDecoder final
++    : public MediaDataDecoder,
++      public DecoderDoctorLifeLogger<MtkV4l2VideoDecoder> {
++ public:
++  NS_INLINE_DECL_THREADSAFE_REFCOUNTING(MtkV4l2VideoDecoder, final);
++
++  // Creates the decoder and opens the hardware; rejects (so that the next
++  // PDM is tried) if the hardware cannot be opened.
++  static RefPtr<PlatformDecoderModule::CreateDecoderPromise> Create(
++      const CreateDecoderParams& aParams, const std::string& aDevicePath,
++      mtkv4l2::Codec aCodec);
++
++  RefPtr<InitPromise> Init() override;
++  RefPtr<DecodePromise> Decode(MediaRawData* aSample) override;
++  RefPtr<DecodePromise> Drain() override;
++  RefPtr<FlushPromise> Flush() override;
++  RefPtr<ShutdownPromise> Shutdown() override;
++  bool IsHardwareAccelerated(nsACString& aFailureReason) const override {
++    return true;
++  }
++  nsCString GetDescriptionName() const override {
++    return "mtk v4l2 video decoder"_ns;
++  }
++  nsCString GetCodecName() const override;
++  ConversionRequired NeedsConversion() const override;
++
++ private:
++  MtkV4l2VideoDecoder(const CreateDecoderParams& aParams,
++                      const std::string& aDevicePath, mtkv4l2::Codec aCodec);
++  ~MtkV4l2VideoDecoder();
++
++  RefPtr<InitPromise> OpenHardware();
++
++  struct SampleInfo {
++    int64_t mOffset = 0;
++    media::TimeUnit mTime;
++    media::TimeUnit mDuration;
++    media::TimeUnit mTimecode;
++    bool mKeyframe = false;
++  };
++
++  RefPtr<DecodePromise> ProcessDecode(MediaRawData* aSample);
++  RefPtr<DecodePromise> ProcessDrain();
++  MediaResult CollectFrames(DecodedData& aResults, int aFirstTimeoutMs);
++  MediaResult OutputFrame(const mtkv4l2::Frame& aFrame, DecodedData& aResults);
++  MediaResult ConvertFrame(const mtkv4l2::Frame& aFrame,
++                           DecodedData& aResults);
++  already_AddRefed<VideoData> CreateDirect(const mtkv4l2::Frame& aFrame,
++                                           const SampleInfo& aInfo,
++                                           uint32_t aWidth, uint32_t aHeight);
++  already_AddRefed<VideoData> CreateCopy(const mtkv4l2::Frame& aFrame,
++                                         const SampleInfo& aInfo,
++                                         uint32_t aWidth, uint32_t aHeight);
++  MediaResult ResetStream();
++  MediaResult CoreError(const char* aWhat) const;
++
++  const RefPtr<layers::ImageContainer> mImageContainer;
++  const RefPtr<layers::KnowsCompositor> mImageAllocator;
++  const RefPtr<TaskQueue> mTaskQueue;
++  const VideoInfo mInfo;
++  const std::string mDevicePath;
++  const mtkv4l2::Codec mCodec;
++
++  // Accessed on mTaskQueue only.
++  std::unique_ptr<mtkv4l2::Decoder> mCore;
++  std::map<uint64_t, SampleInfo> mPending;
++  uint64_t mNextCookie = 0;
++  bool mWaitForKeyframe = true;
++  uint32_t mSkippedBeforeKeyframe = 0;
++  bool mDraining = false;
++  uint32_t mCorruptedFrames = 0;
++  // Fallback buffers when the image container cannot hand out shared memory.
++  UniquePtr<uint8_t[]> mCopyBuffer;
++  size_t mCopyBufferSize = 0;
++};
++
++}  // namespace mozilla
++
++#endif  // DOM_MEDIA_PLATFORMS_MTKV4L2_MTKV4L2VIDEODECODER_H_
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index 233832b2af3a5f593f5acd8041cbd234c968e619..c73a83af7c53d7653e75c14e05e0f6868289ad3f 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -13504,6 +13504,26 @@
+   value: true
+   mirror: always
+ 
++# Sorrel: hardware video decoding through the MediaTek downstream V4L2
++# decoder (mtk-vcodec-dec, MT6877) in the RDD process.
++- name: media.mtk-v4l2.enabled
++  type: RelaxedAtomicBool
++  value: true
++  mirror: always
++
++# Videos smaller than this many pixels stay on the software decoders.
++- name: media.mtk-v4l2.min-pixels
++  type: RelaxedAtomicUint32
++  value: 65536
++  mirror: always
++
++# Set vendor.mtk.vdec.frame.layout.mode=0 (no UFO compression) before the
++# RDD process starts, so that >= 1080p H.264/HEVC can be hardware decoded.
++- name: media.mtk-v4l2.disable-ufo
++  type: bool
++  value: true
++  mirror: always
++
+ - name: media.decoder-doctor.testing
+   type: bool
+   value: false

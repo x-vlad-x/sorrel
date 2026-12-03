@@ -1,0 +1,66 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not paste passwords, cookies, browsing history or other personal data. Report security problems on the Security tab instead. If the problem also happens in the Firefox that comes with FuriOS, say so.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: Include the address of the page, if it matters and is public.
+      placeholder: |
+        1. Open ...
+        2. Tap ...
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device model
+      placeholder: FuriPhone FLX1s+
+    validations:
+      required: true
+  - type: input
+    id: os
+    attributes:
+      label: Operating system and version
+      placeholder: FuriOS ...
+    validations:
+      required: true
+  - type: input
+    id: sorrel
+    attributes:
+      label: Sorrel version
+      description: From `dpkg -s sorrel | grep Version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Video playback
+        - Phone interface
+        - Web page rendering or scrolling
+        - Web apps (PWA)
+        - Installation or package
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: |
+        Output of `sorrel` started from a terminal, or the relevant part of `about:support`, if useful. Check it for personal data before posting.
+      render: text

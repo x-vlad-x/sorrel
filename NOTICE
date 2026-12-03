@@ -1,0 +1,29 @@
+Sorrel
+Copyright 2026 Vladislav Shadiuk
+
+Sorrel is an independent web browser for the FuriPhone FLX1s and FLX1s+ running FuriOS,
+built from the Mozilla Firefox source code. It is not an official Firefox build and is not
+affiliated with or endorsed by Mozilla or FuriLabs. Firefox and the Firefox logos are
+trademarks of the Mozilla Foundation. FuriOS and FuriPhone are products of FuriLabs. No
+Mozilla branding is shipped: Sorrel uses its own name and artwork.
+
+Licences
+
+  Scripts, configuration, the mobile shell (mobile-ui/), documentation and the Firefox
+  patches (patches/firefox/) are licensed under the Mozilla Public License 2.0, the same
+  licence as Firefox (see LICENSE).
+
+  The Sorrel icon, wordmark and the images generated from them (branding/) are licensed
+  under CC BY-SA 4.0; the wordmark uses glyph outlines of Adwaita Sans (SIL Open Font
+  License 1.1). Details in branding/LICENSE.
+
+  Firefox itself and the third-party components bundled with it keep their own licences,
+  listed on the about:license page of the application.
+
+Derived code
+
+  mobile-ui/modules/UserAgent.sys.mjs contains the per-site user agent exceptions of
+  mobile-config-firefox (postmarketOS, FuriLabs; MPL-2.0).
+
+  build/sysroot/build-sysroot.sh is modelled on Mozilla's
+  taskcluster/scripts/misc/build-sysroot.sh (MPL-2.0).

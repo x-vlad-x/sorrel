@@ -1,0 +1,257 @@
+/* This Source Code Form is subject to the terms of the Mozilla Public
+ * License, v. 2.0. If a copy of the MPL was not distributed with this
+ * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
+
+/* Mobile shell: Firefox's own pages (about:...) on a phone-sized window. Registered as a
+ * user sheet in every process (boot.sys.mjs); every rule sits inside @-moz-document, so web pages
+ * never match anything here. about:preferences has its own sheet (settings.css). */
+
+@namespace url("http://www.w3.org/1999/xhtml");
+
+/* ---- about:addons: categories as a strip of chips on top (SettingsPage.sys.mjs), full width list -- */
+
+@-moz-document url-prefix("about:addons") {
+  #mui-nav-strip {
+    display: none;
+  }
+
+  @media (max-width: 700px), (max-height: 540px) {
+    :root[mui-addons] {
+      --size-item-large: 44px;
+    }
+
+    :root[mui-addons] #full {
+      display: block !important;
+    }
+
+    :root[mui-addons] #sidebar {
+      display: none !important;
+    }
+
+    :root[mui-addons] #content {
+      box-sizing: border-box;
+      width: 100% !important;
+      max-width: 100% !important;
+      margin: 0 !important;
+      padding-inline: 12px !important;
+    }
+
+    :root[mui-addons] :is(#main, addon-page-header, addon-list, addon-card, recommended-addon-card) {
+      box-sizing: border-box;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+
+    #mui-nav-strip {
+      position: sticky;
+      top: 0;
+      z-index: 3;
+      display: flex;
+      gap: 8px;
+      margin: 0 -12px 8px;
+      padding: 8px 12px;
+      overflow-x: auto;
+      scrollbar-width: none;
+      background: var(--background-color-canvas, Canvas);
+      box-shadow: 0 1px 0 color-mix(in srgb, currentColor 12%, transparent);
+    }
+
+    .mui-nav-chip {
+      appearance: none;
+      flex: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      height: 40px;
+      padding: 0 14px;
+      border: 1px solid color-mix(in srgb, currentColor 18%, transparent);
+      border-radius: 20px;
+      background: none;
+      color: inherit;
+      font: inherit;
+      font-size: 14px;
+      white-space: nowrap;
+    }
+
+    .mui-nav-chip[selected] {
+      border-color: transparent;
+      background: var(--color-accent-primary, AccentColor);
+      color: var(--button-text-color-primary, AccentColorText);
+    }
+
+    .mui-chip-icon {
+      width: 16px;
+      height: 16px;
+      -moz-context-properties: fill, stroke;
+      fill: currentColor;
+      stroke: currentColor;
+    }
+  }
+}
+
+/* ---- about:logins: one column (list above, details below) ------------------------------------------ */
+
+@-moz-document url-prefix("about:logins") {
+  @media (max-width: 700px), (max-height: 540px) {
+    body {
+      display: flex !important;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+
+    header {
+      order: 0;
+      flex-wrap: wrap;
+      gap: 8px;
+      padding: 8px 12px !important;
+    }
+
+    login-list {
+      order: 1;
+      width: 100% !important;
+      max-height: 46vh;
+      border-inline-end: 0 !important;
+      border-bottom: 1px solid color-mix(in srgb, currentColor 14%, transparent);
+    }
+
+    login-list.no-logins {
+      max-height: none;
+    }
+
+    login-item,
+    login-intro {
+      order: 2;
+      width: 100% !important;
+      box-sizing: border-box;
+      padding: 16px 12px !important;
+      overflow-x: clip;
+    }
+  }
+}
+
+/* ---- about:config: rows that fit ------------------------------------------------------------------------- */
+
+@-moz-document url-prefix("about:config") {
+  @media (max-width: 700px), (max-height: 540px) {
+    body,
+    #toolbar,
+    #prefs {
+      box-sizing: border-box;
+      min-width: 0 !important;
+      max-width: 100vw;
+    }
+
+    #toolbar {
+      flex-wrap: wrap;
+    }
+
+    #prefs {
+      display: block;
+      width: 100% !important;
+    }
+
+    #prefs > tr {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      padding: 6px 4px;
+    }
+
+    #prefs > tr > th {
+      flex: 1 1 100%;
+      padding: 2px 4px !important;
+      word-break: break-all;
+    }
+
+    #prefs > tr > td.cell-value {
+      flex: 1 1 0;
+      min-width: 0;
+      word-break: break-all;
+    }
+
+    #prefs > tr > td.cell-edit,
+    #prefs > tr > td:last-child {
+      flex: none;
+      width: auto !important;
+    }
+
+    #prefs button {
+      min-width: 44px;
+      min-height: 44px;
+    }
+
+    #about-config-search {
+      min-height: 44px;
+    }
+  }
+}
+
+/* ---- error pages, reader view and other narrow-friendly pages need nothing; pages with fixed
+        desktop widths get a sane minimum ------------------------------------------------------------- */
+
+@-moz-document url-prefix("about:support"), url-prefix("about:profiles"), url-prefix("about:processes"),
+  url-prefix("about:telemetry"), url-prefix("about:networking"), url-prefix("about:memory") {
+  @media (max-width: 700px), (max-height: 540px) {
+    body {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* ---- dialogs (settings: exceptions, fonts, ...; clear data; alert / confirm / prompt) ------------ */
+/* They open as bottom sheets of the phone's width (settings.css); their documents ask for a desktop
+ * minimum width (style="min-width: 45em" and the like), which would cut the right side off. */
+
+@-moz-document url-prefix("chrome://browser/content/preferences/dialogs/"),
+  url-prefix("chrome://browser/content/sanitize"),
+  url-prefix("chrome://mozapps/content/preferences/"),
+  url-prefix("chrome://global/content/commonDialog") {
+  @media (max-width: 700px) {
+    *|*:root {
+      min-width: 0 !important;
+      max-width: 100vw !important;
+      width: auto !important;
+    }
+
+    *|*:root :is(description, label, .contentPane, moz-input-text, input, menulist, select, tree, richlistbox) {
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+
+    *|*:root :is(description, label) {
+      overflow-wrap: anywhere;
+    }
+  }
+}
+
+/* ---- About dialog: the logo above the text ------------------------------------------------------- */
+/* The dialog sets a 210px logo column beside the text; on a 360px screen that leaves the wordmark
+ * cut off and the text a column a few words wide. Its boxes are XUL elements, hence *|*; the
+ * dialog's own sheets are author sheets, hence !important. */
+
+@-moz-document url-prefix("chrome://browser/content/aboutDialog.xhtml") {
+  @media (max-width: 700px) {
+    *|*#clientBox {
+      flex-direction: column !important;
+    }
+
+    *|*#leftBox {
+      /* the flex="1" attribute grows it (xul.css); a maximum is the way to stop that */
+      min-width: 0 !important;
+      min-height: 152px !important;
+      max-height: 152px !important;
+      margin: 16px 0 0 !important;
+      background-size: 136px auto !important;
+      background-position: center 8px !important;
+    }
+
+    *|*#rightBox {
+      max-width: none !important;
+      margin-inline: 24px !important;
+      padding-top: 60px !important;
+      background-position: center 0 !important;
+      align-items: center !important;
+      text-align: center;
+    }
+  }
+}

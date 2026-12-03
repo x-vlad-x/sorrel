@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<!-- Sorrel video robustness scenarios (tests/video/run_scenarios.sh). Served from the phone's
+     loopback http server next to the clips (/tmp/sorrel-probe). Scenario from location.hash;
+     result is written to document.title as "DONE:<json>" (ok + details). MPL-2.0. -->
+<meta charset="utf-8">
+<title>running</title>
+<style>video { width: 32%; }</style>
+<body>
+<script>
+const C = "/clips/";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const once = (el, ev, ms) => new Promise((res, rej) => {
+  const t = setTimeout(() => rej(new Error(`timeout waiting for ${ev}`)), ms);
+  el.addEventListener(ev, () => { clearTimeout(t); res(); }, { once: true });
+});
+const frames = (v) => v.getVideoPlaybackQuality().totalVideoFrames;
+function mk(src) {
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.errors = [];
+  v.addEventListener("error", () => v.errors.push(v.error && `${v.error.code}:${v.error.message}`));
+  if (src) v.src = C + src;
+  document.body.appendChild(v);
+  return v;
+}
+const S = {
+  async seek() {
+    const v = mk("h264_1080p30_60s.mp4");
+    await v.play(); await sleep(3000);
+    const f0 = frames(v);
+    v.currentTime = 30; await once(v, "seeked", 5000); await sleep(3000);
+    const t1 = v.currentTime, f1 = frames(v);
+    v.currentTime = 5; await once(v, "seeked", 5000); await sleep(2000);
+    const t2 = v.currentTime, f2 = frames(v);
+    return { ok: t1 > 31 && t1 < 35 && t2 > 5.5 && t2 < 9 && f1 > f0 && f2 > f1 && !v.errors.length,
+             t1, t2, f0, f1, f2, errors: v.errors };
+  },
+  async loop() {
+    const v = mk("scenario/h264_720p30_3s.mp4"); v.loop = true;
+    let seeks = 0; v.addEventListener("seeked", () => seeks++);
+    await v.play(); await sleep(8000);
+    return { ok: seeks >= 2 && !v.ended && !v.paused && !v.errors.length, seeks, t: v.currentTime,
+             frames: frames(v), errors: v.errors };
+  },
+  async ended() {
+    const v = mk("scenario/h264_720p30_3s.mp4");
+    await v.play(); await once(v, "ended", 8000);
+    return { ok: frames(v) >= 80 && !v.errors.length, frames: frames(v), dropped:
+             v.getVideoPlaybackQuality().droppedVideoFrames, errors: v.errors };
+  },
+  async pause() {
+    const v = mk("h264_1080p30_60s.mp4");
+    await v.play(); await sleep(3000); v.pause(); await sleep(300);
+    const t0 = v.currentTime; await sleep(2000); const t1 = v.currentTime;
+    await v.play(); await sleep(2000); const t2 = v.currentTime;
+    return { ok: Math.abs(t1 - t0) < 0.05 && t2 > t1 + 1.5 && !v.errors.length, t0, t1, t2, errors: v.errors };
+  },
+  async multi() {
+    const vs = ["h264_1080p30_60s.mp4", "vp9_1080p30_60s.webm", "hevc_1080p30_60s.mp4"].map(mk);
+    await Promise.all(vs.map((v) => v.play())); await sleep(6000);
+    const r = vs.map((v) => ({ src: v.src.split("/").pop(), t: v.currentTime, frames: frames(v), errors: v.errors }));
+    return { ok: r.every((x) => x.t > 4 && x.frames > 100 && !x.errors.length), videos: r };
+  },
+  async mse() {
+    const v = mk(); const widths = new Set();
+    v.addEventListener("resize", () => widths.add(v.videoWidth));
+    const ms = new MediaSource(); v.src = URL.createObjectURL(ms);
+    await once(ms, "sourceopen", 5000);
+    const sb = ms.addSourceBuffer('video/mp4; codecs="avc1.640028"');
+    const append = async (name, offset) => {
+      sb.timestampOffset = offset;
+      sb.appendBuffer(await (await fetch(C + "scenario/" + name)).arrayBuffer());
+      await once(sb, "updateend", 10000);
+    };
+    await append("fmp4_h264_720p_10s.mp4", 0);
+    await append("fmp4_h264_1080p_10s.mp4", 10);
+    ms.endOfStream();
+    await v.play();
+    await once(v, "ended", 30000);
+    return { ok: widths.has(1280) && widths.has(1920) && frames(v) >= 540 && !v.errors.length,
+             widths: [...widths], frames: frames(v), dropped: v.getVideoPlaybackQuality().droppedVideoFrames,
+             errors: v.errors };
+  },
+};
+(async () => {
+  const name = location.hash.slice(1);
+  let res;
+  try { res = await S[name](); } catch (e) { res = { ok: false, exception: String(e) }; }
+  document.title = "DONE:" + JSON.stringify(res);
+})();
+</script>

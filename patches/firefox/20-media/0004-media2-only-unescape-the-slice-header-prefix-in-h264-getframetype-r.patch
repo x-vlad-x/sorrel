@@ -1,0 +1,61 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 19:10:12 +0100
+Subject: [PATCH] Bug sorrel-media-2 - Only unescape the slice header prefix in
+ H264::GetFrameType. r?
+
+Why:
+  H264::GetFrameType() runs for every demuxed H.264 sample (MP4Demuxer,
+  MatroskaDemuxer, MediaChangeMonitor). For each non-IDR slice NAL it called
+  DecodeNALUnit() on the whole NAL - a byte-by-byte copy that removes
+  emulation prevention bytes from the entire coded slice (tens to hundreds of
+  KiB per frame at 1080p/4K) - only for DecodeISlice() to read
+  first_mb_in_slice and slice_type, the first two ue(v) values of the slice
+  header. perf on the FuriPhone FLX1s showed H264::DecodeNALUnit as ~17% of
+  the content process's MediaPDecoder threads during H.264 playback.
+
+What:
+  Unescape at most the first 64 bytes of a slice NAL. Two ue(v) values are at
+  most 2 x 65 bits plus the one-byte NAL header (~26 bytes even with emulation
+  prevention bytes), so the result of DecodeISlice is unchanged; SEI NALs are
+  still decoded in full (DecodeRecoverySEI needs the payload).
+
+Measured (FLX1s, HW-decoded 2160p30 H.264, n=3, 20 s): content process
+0.287 -> 0.255 cores. tests/video/run_scenarios.sh (seek, loop, ended,
+pause, 3 parallel codecs, MSE resolution change): 6/6 pass.
+
+Upstream status: not filed yet (Audio/Video: Playback). Existing gtests
+(TestByteStreams GetFrameType) cover the behaviour; not run here (cross
+build without tests). Rebase risk: very low (one call site).
+---
+ dom/media/platforms/agnostic/bytestreams/H264.cpp | 10 +++++++++-
+ 1 file changed, 9 insertions(+), 1 deletion(-)
+
+diff --git a/dom/media/platforms/agnostic/bytestreams/H264.cpp b/dom/media/platforms/agnostic/bytestreams/H264.cpp
+index 064765155762287cccd1ba0db63a9a100c9f1515..6bf135927deb42e5bb3001a1f6561a0f4cd72ad0 100644
+--- a/dom/media/platforms/agnostic/bytestreams/H264.cpp
++++ b/dom/media/platforms/agnostic/bytestreams/H264.cpp
+@@ -4,6 +4,7 @@
+ 
+ #include "H264.h"
+ 
++#include <algorithm>
+ #include <limits>
+ 
+ #include "AnnexB.h"
+@@ -1156,7 +1157,14 @@ uint32_t H264::ComputeMaxNumReorderFrames(
+                    : FrameType::I_FRAME_OTHER;
+       }
+     } else if (nalType == H264_NAL_SLICE) {
+-      RefPtr<mozilla::MediaByteBuffer> decodedNAL = DecodeNALUnit(p, nalLen);
++      // DecodeISlice only reads first_mb_in_slice and slice_type, two ue(v)
++      // values at the start of the slice header (at most 2 x 65 bits plus
++      // the NAL header byte, ~26 bytes with emulation prevention bytes).
++      // Unescaping the whole slice copied every coded frame (tens to hundreds
++      // of KiB) on each demuxed sample.
++      static constexpr size_t kSliceTypePrefixBytes = 64;
++      RefPtr<mozilla::MediaByteBuffer> decodedNAL =
++          DecodeNALUnit(p, std::min<size_t>(nalLen, kSliceTypePrefixBytes));
+       if (DecodeISlice(decodedNAL)) {
+         return FrameType::I_FRAME_OTHER;
+       }

@@ -1,0 +1,373 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 18:53:16 +0100
+Subject: [PATCH] Bug sorrel-gfx-1 - Batch per-frame WebRender Glean timing
+ samples. r?
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+Why:
+  Every composited frame recorded ~8 microsecond timing distributions
+  (wr.renderer_time, renderer_time_no_sc, texture_cache_update_time,
+  time_to_frame_build, framebuild_time, time_to_render_start, gpu_wait_time)
+  one sample at a time. Each sample is one Glean dispatch: a crossbeam channel
+  send that wakes the Glean dispatcher thread, which then spins in
+  sched_yield and parks again. On the FuriPhone FLX1s (MT6877, 90 Hz panel)
+  perf attributed ~10% of the parent process CPU time to this during CSS
+  animations and scrolling (dispatcher thread + senders on the Renderer,
+  RenderBackend and Compositor threads). Disabling upload does not help: the
+  dispatch happens before Glean checks whether to record.
+
+What:
+  - webrender telemetry.rs: the gecko implementation keeps one process-wide
+    batch per metric (Mutex<SampleBatch>) and flushes it with a single
+    accumulate_samples() call when it holds 128 samples or when a sample
+    arrives 2 s after the batch's first one. The framebuild timer is measured
+    with std::time::Instant instead of a Glean TimerId (same quantity).
+  - RenderThread: the same for the C++-recorded metrics, on the render thread.
+  - FOG: TimingDistributionStandalone::AccumulateSamples() (C++), backed by
+    the existing fog_timing_distribution_accumulate_samples FFI.
+  Samples are truncated to whole microseconds, as the previous paths
+  effectively did (all these metrics use time_unit: microsecond, none has a
+  telemetry_mirror), so recorded distributions are unchanged. Outside the
+  parent process (e.g. a GPU process) samples are still recorded one by one,
+  because FOG does not forward sample batches from child processes. Up to
+  127 samples per metric may wait for the metric's next sample and are lost
+  if none comes before shutdown.
+
+Measured (Sorrel 161 .deb with mcf, n=3, 20 s, whole browser tree / parent,
+cores): CSS animation 90 fps 0.665/0.611 -> 0.616/0.563; scroll feed
+1.155/0.888 -> 1.113/0.844 with unchanged frame pacing. Glean testGetValue()
+counts keep tracking the unbatched gfx.composite_time.
+
+Upstream status: not filed yet (candidate: Graphics: WebRender / Toolkit:
+Telemetry). Rebase risk: low — telemetry.rs is small and stable; the
+RenderThread hunks touch three recording call sites and the private section
+of RenderThread.h.
+---
+ gfx/webrender_bindings/RenderThread.cpp       |  48 +++++++-
+ gfx/webrender_bindings/RenderThread.h         |  17 +++
+ gfx/wr/webrender/src/telemetry.rs             | 112 ++++++++++++++++--
+ .../bindings/private/TimingDistribution.cpp   |   5 +
+ .../private/TimingDistributionStandalone.h    |  13 ++
+ 5 files changed, 182 insertions(+), 13 deletions(-)
+
+diff --git a/gfx/webrender_bindings/RenderThread.cpp b/gfx/webrender_bindings/RenderThread.cpp
+index dcceb6488cc049764906d623b88cdf1afc9e9b97..efb442909af032d9a02cea20b74c0054cfb30321 100644
+--- a/gfx/webrender_bindings/RenderThread.cpp
++++ b/gfx/webrender_bindings/RenderThread.cpp
+@@ -33,6 +33,7 @@
+ #include "mozilla/widget/CompositorWidget.h"
+ #include "nsThread.h"
+ #include "nsThreadUtils.h"
++#include "nsXULAppAPI.h"
+ #include "transport/runnable_utils.h"
+ 
+ #ifdef XP_WIN
+@@ -661,6 +662,39 @@ Maybe<layers::FrameRecording> RenderThread::EndRecordingForWindow(
+   return renderer->EndRecording();
+ }
+ 
++// static
++template <typename Metric>
++void RenderThread::AccumulateBatchedMicroseconds(BatchedTimingSamples& aBatch,
++                                                 const Metric& aMetric,
++                                                 const TimeDuration& aDuration) {
++  // Flush after this many samples (~1.4 s at 90 Hz) or this much time.
++  static constexpr size_t kMaxSamples = 128;
++  static constexpr double kMaxAgeSeconds = 2.0;
++  MOZ_ASSERT(IsInRenderThread());
++  if (!XRE_IsParentProcess()) {
++    // FOG cannot forward sample batches from child (e.g. GPU) processes.
++    aMetric.AccumulateRawDuration(aDuration);
++    return;
++  }
++  const TimeStamp now = TimeStamp::Now();
++  if (aBatch.mSamples.IsEmpty()) {
++    aBatch.mFirst = now;
++  }
++  // The metrics use `time_unit: microsecond`. Truncate, as the previous
++  // AccumulateRawDuration path effectively did (FOG converts nanoseconds to
++  // the metric's unit by integer division).
++  const double micros = aDuration.ToMicroseconds();
++  aBatch.mSamples.AppendElement(
++      micros <= 0.0 ? 0
++      : micros >= double(INT64_MAX) ? INT64_MAX
++                                    : static_cast<int64_t>(micros));
++  if (aBatch.mSamples.Length() >= kMaxSamples ||
++      (now - aBatch.mFirst).ToSeconds() >= kMaxAgeSeconds) {
++    aMetric.AccumulateSamples(aBatch.mSamples);
++    aBatch.mSamples.ClearAndRetainStorage();
++  }
++}
++
+ void RenderThread::HandleFrameOneDoc(wr::WindowId aWindowId,
+                                      const wr::FrameReadyParams& aParams,
+                                      Maybe<FramePublishId> aPublishId) {
+@@ -709,8 +743,9 @@ void RenderThread::HandleFrameOneDocInner(wr::WindowId aWindowId,
+ 
+   // Sadly this doesn't include the lock, since we don't have the frame there
+   // yet.
+-  glean::wr::time_to_render_start.AccumulateRawDuration(TimeStamp::Now() -
+-                                                        frame.mStartTime);
++  AccumulateBatchedMicroseconds(mTimeToRenderStartSamples,
++                                glean::wr::time_to_render_start,
++                                TimeStamp::Now() - frame.mStartTime);
+ 
+   // It is for ensuring that PrepareForUse() is called before
+   // RenderTextureHost::Lock().
+@@ -737,7 +772,8 @@ void RenderThread::HandleFrameOneDocInner(wr::WindowId aWindowId,
+   if (stats.frame_build_time > 0.0) {
+     TimeDuration fbTime =
+         TimeDuration::FromMilliseconds(stats.frame_build_time);
+-    mozilla::glean::wr::framebuild_time.AccumulateRawDuration(fbTime);
++    AccumulateBatchedMicroseconds(mFrameBuildTimeSamples,
++                                  glean::wr::framebuild_time, fbTime);
+     PerfStats::RecordMeasurement(PerfStats::Metric::FrameBuilding, fbTime);
+   }
+ }
+@@ -937,9 +973,11 @@ void RenderThread::UpdateAndRender(
+     // The wait is necessary for Textures recycling of AsyncImagePipelineManager
+     // and for avoiding GPU queue is filled with too much tasks.
+     // WaitForGPU's implementation is different for each platform.
+-    auto timerId = glean::wr::gpu_wait_time.Start();
++    TimeStamp gpuWaitStart = TimeStamp::Now();
+     renderer->WaitForGPU();
+-    glean::wr::gpu_wait_time.StopAndAccumulate(std::move(timerId));
++    AccumulateBatchedMicroseconds(mGpuWaitTimeSamples,
++                                  glean::wr::gpu_wait_time,
++                                  TimeStamp::Now() - gpuWaitStart);
+   } else {
+     // Update frame id for NotifyPipelinesUpdated() when rendering does not
+     // happen, either because rendering was not requested or the frame was
+diff --git a/gfx/webrender_bindings/RenderThread.h b/gfx/webrender_bindings/RenderThread.h
+index 192ce43e6cd93eb8fb63738373c502942614397f..a175e3d6ac1c73f03a16c09138c6f1e4e74a4e70 100644
+--- a/gfx/webrender_bindings/RenderThread.h
++++ b/gfx/webrender_bindings/RenderThread.h
+@@ -26,6 +26,7 @@
+ #include "mozilla/webrender/WebRenderTypes.h"
+ #include "mozilla/webrender/webrender_ffi.h"
+ #include "nsISupportsImpl.h"
++#include "nsTArray.h"
+ 
+ namespace mozilla {
+ namespace gl {
+@@ -377,6 +378,22 @@ class RenderThread final {
+   void BeginShaderWarmupIfNeeded();
+ 
+  private:
++  // Per-frame Glean samples of microsecond timing distributions, flushed in
++  // batches of up to 128 samples or 2 s (one Glean dispatch per batch instead
++  // of one per sample and frame; see gfx/wr/webrender/src/telemetry.rs).
++  // Unflushed samples wait for the metric's next sample. Render thread only.
++  struct BatchedTimingSamples {
++    nsTArray<int64_t> mSamples;
++    TimeStamp mFirst;
++  };
++  template <typename Metric>
++  static void AccumulateBatchedMicroseconds(BatchedTimingSamples& aBatch,
++                                            const Metric& aMetric,
++                                            const TimeDuration& aDuration);
++  BatchedTimingSamples mTimeToRenderStartSamples;
++  BatchedTimingSamples mFrameBuildTimeSamples;
++  BatchedTimingSamples mGpuWaitTimeSamples;
++
+   static size_t sRendererCount;
+   static size_t sActiveRendererCount;
+ 
+diff --git a/gfx/wr/webrender/src/telemetry.rs b/gfx/wr/webrender/src/telemetry.rs
+index 26013e138e8fd8a654703126b07b01d6b0866653..b7df6238d532a205b6fc91f80aec2c31bbca85e3 100644
+--- a/gfx/wr/webrender/src/telemetry.rs
++++ b/gfx/wr/webrender/src/telemetry.rs
+@@ -6,6 +6,10 @@
+ use glean::TimerId;
+ #[cfg(feature = "gecko")]
+ use firefox_on_glean::metrics::wr;
++#[cfg(feature = "gecko")]
++use std::sync::Mutex;
++#[cfg(feature = "gecko")]
++use std::time::Instant;
+ use std::time::Duration;
+ 
+ pub struct Telemetry;
+@@ -13,12 +17,18 @@ pub struct Telemetry;
+ #[cfg(not(feature = "gecko"))]
+ pub struct TimerId;
+ 
++/// Timer for the frame build time (see `Telemetry::start_framebuild_time`).
++#[cfg(not(feature = "gecko"))]
++pub struct FramebuildTimer;
++#[cfg(feature = "gecko")]
++pub struct FramebuildTimer(Instant);
++
+ /// Defines the interface for hooking up an external telemetry reporter to WR.
+ #[cfg(not(feature = "gecko"))]
+ impl Telemetry {
+     pub fn record_rasterize_blobs_time(_duration: Duration) { }
+-    pub fn start_framebuild_time() -> TimerId { TimerId }
+-    pub fn stop_and_accumulate_framebuild_time(_id: TimerId) { }
++    pub fn start_framebuild_time() -> FramebuildTimer { FramebuildTimer }
++    pub fn stop_and_accumulate_framebuild_time(_id: FramebuildTimer) { }
+     pub fn record_renderer_time(_duration: Duration) { }
+     pub fn record_renderer_time_no_sc(_duration: Duration) { }
+     pub fn record_scenebuild_time(_duration: Duration) { }
+@@ -31,19 +41,105 @@ impl Telemetry {
+     pub fn record_time_to_frame_build(_duration: Duration) { }
+ }
+ 
++/// Per-frame samples are batched per metric and handed to Glean in one
++/// `accumulate_samples` call, instead of one Glean dispatch (a channel send
++/// that wakes the Glean dispatcher thread) per sample and frame. With several
++/// per-frame metrics at 60-120 Hz those dispatches were ~10% of the parent
++/// process CPU time on a low-power ARM device. The metrics below use
++/// `time_unit: microsecond`; samples are truncated to whole microseconds, as
++/// the previous `Duration::from_micros(..)` / raw-duration path effectively
++/// did, so the recorded distributions are unchanged. A batch is flushed when
++/// it holds `BATCH_MAX_SAMPLES` or when a sample arrives `BATCH_MAX_AGE` after
++/// its first one, so up to `BATCH_MAX_SAMPLES - 1` samples can wait until the
++/// metric's next sample (and are lost if none comes before shutdown). Outside
++/// the parent process the samples are recorded one by one as before.
++#[cfg(feature = "gecko")]
++const BATCH_MAX_SAMPLES: usize = 128;
++#[cfg(feature = "gecko")]
++const BATCH_MAX_AGE: Duration = Duration::from_secs(2);
++
++#[cfg(feature = "gecko")]
++struct SampleBatch {
++    samples: Vec<i64>,
++    first: Option<Instant>,
++}
++
++#[cfg(feature = "gecko")]
++impl SampleBatch {
++    const fn new() -> Self {
++        SampleBatch { samples: Vec::new(), first: None }
++    }
++
++    /// Adds a sample; returns the batch when it is due to be flushed.
++    fn push(&mut self, duration: Duration) -> Option<Vec<i64>> {
++        let micros = duration.as_micros().min(i64::MAX as u128) as i64;
++        let now = Instant::now();
++        let first = *self.first.get_or_insert(now);
++        if self.samples.is_empty() {
++            self.samples.reserve(BATCH_MAX_SAMPLES);
++        }
++        self.samples.push(micros);
++        if self.samples.len() >= BATCH_MAX_SAMPLES || now.duration_since(first) >= BATCH_MAX_AGE {
++            self.first = None;
++            return Some(std::mem::take(&mut self.samples));
++        }
++        None
++    }
++}
++
++/// Defines `fn $name(Duration)` recording into the microsecond timing
++/// distribution `$metric` through a process-wide `SampleBatch` (the metrics
++/// are recorded from the renderer and from render backend pool threads).
++#[cfg(feature = "gecko")]
++macro_rules! batched_us_sample {
++    ($name:ident, $metric:path) => {
++        fn $name(duration: Duration) {
++            // Child processes (e.g. a GPU process) cannot record sample
++            // batches (FOG only forwards per-sample data over IPC).
++            if firefox_on_glean::ipc::need_ipc() {
++                $metric.accumulate_raw_duration(duration);
++                return;
++            }
++            static BATCH: Mutex<SampleBatch> = Mutex::new(SampleBatch::new());
++            let full = match BATCH.lock() {
++                Ok(mut batch) => batch.push(duration),
++                // Poisoned (a panic while holding it): record unbatched.
++                Err(_) => {
++                    $metric.accumulate_raw_duration(duration);
++                    return;
++                }
++            };
++            if let Some(samples) = full {
++                $metric.accumulate_samples(samples);
++            }
++        }
++    };
++}
++
++#[cfg(feature = "gecko")]
++batched_us_sample!(batched_framebuild_time, wr::framebuild_time);
++#[cfg(feature = "gecko")]
++batched_us_sample!(batched_renderer_time, wr::renderer_time);
++#[cfg(feature = "gecko")]
++batched_us_sample!(batched_renderer_time_no_sc, wr::renderer_time_no_sc);
++#[cfg(feature = "gecko")]
++batched_us_sample!(batched_texture_cache_update_time, wr::texture_cache_update_time);
++#[cfg(feature = "gecko")]
++batched_us_sample!(batched_time_to_frame_build, wr::time_to_frame_build);
++
+ #[cfg(feature = "gecko")]
+ impl Telemetry {
+     pub fn record_rasterize_blobs_time(duration: Duration) { wr::rasterize_blobs_time.accumulate_raw_duration(duration); }
+-    pub fn start_framebuild_time() -> TimerId { wr::framebuild_time.start() }
+-    pub fn stop_and_accumulate_framebuild_time(id: TimerId) { wr::framebuild_time.stop_and_accumulate(id); }
+-    pub fn record_renderer_time(duration: Duration) { wr::renderer_time.accumulate_raw_duration(duration); }
+-    pub fn record_renderer_time_no_sc(duration: Duration) { wr::renderer_time_no_sc.accumulate_raw_duration(duration); }
++    pub fn start_framebuild_time() -> FramebuildTimer { FramebuildTimer(Instant::now()) }
++    pub fn stop_and_accumulate_framebuild_time(id: FramebuildTimer) { batched_framebuild_time(id.0.elapsed()); }
++    pub fn record_renderer_time(duration: Duration) { batched_renderer_time(duration); }
++    pub fn record_renderer_time_no_sc(duration: Duration) { batched_renderer_time_no_sc(duration); }
+     pub fn record_scenebuild_time(duration: Duration) { wr::scenebuild_time.accumulate_raw_duration(duration); }
+     pub fn start_sceneswap_time() -> TimerId { wr::sceneswap_time.start() }
+     pub fn stop_and_accumulate_sceneswap_time(id: TimerId) { wr::sceneswap_time.stop_and_accumulate(id); }
+     pub fn cancel_sceneswap_time(id: TimerId) { wr::sceneswap_time.cancel(id); }
+     pub fn start_shaderload_time() -> TimerId { wr::shaderload_time.start() }
+     pub fn stop_and_accumulate_shaderload_time(id: TimerId) { wr::shaderload_time.stop_and_accumulate(id); }
+-    pub fn record_texture_cache_update_time(duration: Duration) { wr::texture_cache_update_time.accumulate_raw_duration(duration); }
+-    pub fn record_time_to_frame_build(duration: Duration) { wr::time_to_frame_build.accumulate_raw_duration(duration); }
++    pub fn record_texture_cache_update_time(duration: Duration) { batched_texture_cache_update_time(duration); }
++    pub fn record_time_to_frame_build(duration: Duration) { batched_time_to_frame_build(duration); }
+ }
+diff --git a/toolkit/components/glean/bindings/private/TimingDistribution.cpp b/toolkit/components/glean/bindings/private/TimingDistribution.cpp
+index e531a029bb4ff3283757f1d02b1e1e6853fa43f0..816f553e214ab20bc9fddf2b531a4a790df8642b 100644
+--- a/toolkit/components/glean/bindings/private/TimingDistribution.cpp
++++ b/toolkit/components/glean/bindings/private/TimingDistribution.cpp
+@@ -378,6 +378,11 @@ void TimingDistributionStandalone::AccumulateRawDuration(
+       mId, static_cast<uint64_t>(roundedDurationNs));
+ }
+ 
++void TimingDistributionStandalone::AccumulateSamples(
++    const nsTArray<int64_t>& aSamples) const {
++  fog_timing_distribution_accumulate_samples(mId, &aSamples);
++}
++
+ void TimingDistributionStandalone::Cancel(const TimerId&& aId) const {
+   fog_timing_distribution_cancel(mId, aId);
+ }
+diff --git a/toolkit/components/glean/bindings/private/TimingDistributionStandalone.h b/toolkit/components/glean/bindings/private/TimingDistributionStandalone.h
+index 37ecaa603acbf5dda56d17db05843ce71d1ab43c..62d549704c26347df8087f7710c246bbd4a54f3a 100644
+--- a/toolkit/components/glean/bindings/private/TimingDistributionStandalone.h
++++ b/toolkit/components/glean/bindings/private/TimingDistributionStandalone.h
+@@ -7,6 +7,7 @@
+ 
+ #include "mozilla/glean/bindings/CommonStandalone.h"  // TimerId
+ #include "mozilla/TimeStamp.h"                        // TimeDuration
++#include "nsTArrayForwardDeclare.h"                   // nsTArray
+ 
+ namespace mozilla::glean {
+ 
+@@ -50,6 +51,18 @@ class TimingDistributionStandalone {
+    */
+   void AccumulateRawDuration(const TimeDuration& aDuration) const;
+ 
++  /*
++   * Adds several samples at once, each in the metric's `time_unit`.
++   *
++   * One Glean dispatch for the whole batch instead of one per sample: meant
++   * for high-frequency producers (e.g. per-frame timings) that buffer samples
++   * and flush them periodically. Negative samples are discarded and reported
++   * as errors, as with the Rust `accumulate_samples` API.
++   *
++   * @param aSamples The samples to add, in the metric's `time_unit`.
++   */
++  void AccumulateSamples(const nsTArray<int64_t>& aSamples) const;
++
+   /*
+    * Aborts a previous `Start` call. No error is recorded if no `Start` was
+    * called.

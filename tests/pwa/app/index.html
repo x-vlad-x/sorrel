@@ -1,0 +1,13 @@
+<!DOCTYPE html>
+<!-- Sorrel web app runtime test page (tests/pwa/pwa_runtime_test.sh). MPL-2.0. -->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<link rel="manifest" href="manifest.json">
+<title>PWA test</title>
+<body style="background:#e66000;color:#fff;font:24px sans-serif">
+<h1 id="h">Sorrel PWA test</h1>
+<p id="ua"></p>
+<script>
+document.getElementById("ua").textContent = navigator.userAgent + " | standalone=" +
+  matchMedia("(display-mode: standalone)").matches;
+</script>

@@ -1,0 +1,250 @@
+[
+ {
+  "readyState": "complete",
+  "url": "https://www.wikipedia.org/",
+  "title": "Wikipedia",
+  "navigation": {
+   "name": "https://www.wikipedia.org/",
+   "entryType": "navigation",
+   "startTime": 0,
+   "duration": 1356.994421,
+   "initiatorType": "navigation",
+   "nextHopProtocol": "h2",
+   "workerStart": 0,
+   "redirectStart": 0,
+   "redirectEnd": 0,
+   "fetchStart": 0.044231,
+   "domainLookupStart": 105.534627,
+   "domainLookupEnd": 105.575551,
+   "connectStart": 105.737705,
+   "connectEnd": 199.67169900000002,
+   "secureConnectionStart": 130.177128,
+   "requestStart": 199.870776,
+   "responseStart": 238.63137600000002,
+   "responseEnd": 267.867731,
+   "transferSize": 29395,
+   "encodedBodySize": 29095,
+   "decodedBodySize": 122259,
+   "responseStatus": 200,
+   "contentType": "text/html",
+   "serverTiming": [
+    {
+     "name": "cache",
+     "duration": 0,
+     "description": "hit-front"
+    },
+    {
+     "name": "host",
+     "duration": 0,
+     "description": "cp3074"
+    },
+    {
+     "name": "co_id",
+     "duration": 0,
+     "description": "1167933480"
+    }
+   ],
+   "unloadEventStart": 0,
+   "unloadEventEnd": 0,
+   "domInteractive": 1323.719058,
+   "domContentLoadedEventStart": 1324.1703659999998,
+   "domContentLoadedEventEnd": 1354.72311,
+   "domComplete": 1356.63042,
+   "loadEventStart": 1356.654113,
+   "loadEventEnd": 1356.994421,
+   "type": "navigate",
+   "redirectCount": 0
+  },
+  "paint": [
+   {
+    "name": "first-contentful-paint",
+    "startTime": 1255.14379
+   }
+  ],
+  "devicePixelRatio": 1.7647058823529411,
+  "innerWidth": 407,
+  "innerHeight": 519,
+  "ua": "Mozilla/5.0 (Android 15; Mobile; rv:151.0) Gecko/151.0 Firefox/151.0",
+  "requested_url": "https://www.wikipedia.org/",
+  "marionette_navigate_wall_s": 1.392,
+  "navigate_error": null
+ },
+ {
+  "readyState": "complete",
+  "url": "https://en.wikipedia.org/wiki/Firefox",
+  "title": "Firefox - Wikipedia",
+  "navigation": {
+   "name": "https://en.wikipedia.org/wiki/Firefox",
+   "entryType": "navigation",
+   "startTime": 0,
+   "duration": 904.1440170000001,
+   "initiatorType": "navigation",
+   "nextHopProtocol": "h2",
+   "workerStart": 0,
+   "redirectStart": 0,
+   "redirectEnd": 0,
+   "fetchStart": 0.021154000000000003,
+   "domainLookupStart": 36.883140000000004,
+   "domainLookupEnd": 36.947140000000005,
+   "connectStart": 37.199371,
+   "connectEnd": 37.199371,
+   "secureConnectionStart": 37.199371,
+   "requestStart": 37.544603,
+   "responseStart": 80.226599,
+   "responseEnd": 80.226599,
+   "transferSize": 208175,
+   "encodedBodySize": 207875,
+   "decodedBodySize": 1678970,
+   "responseStatus": 200,
+   "contentType": "text/html",
+   "serverTiming": [
+    {
+     "name": "cache",
+     "duration": 0,
+     "description": "hit-front"
+    },
+    {
+     "name": "host",
+     "duration": 0,
+     "description": "cp3074"
+    },
+    {
+     "name": "co_id",
+     "duration": 0,
+     "description": "680174903"
+    }
+   ],
+   "unloadEventStart": 0,
+   "unloadEventEnd": 0,
+   "domInteractive": 482.857979,
+   "domContentLoadedEventStart": 496.350617,
+   "domContentLoadedEventEnd": 502.56732000000005,
+   "domComplete": 903.853478,
+   "loadEventStart": 903.896016,
+   "loadEventEnd": 904.1440170000001,
+   "type": "navigate",
+   "redirectCount": 0
+  },
+  "paint": [
+   {
+    "name": "first-contentful-paint",
+    "startTime": 473.240732
+   }
+  ],
+  "devicePixelRatio": 1.7647058823529411,
+  "innerWidth": 407,
+  "innerHeight": 775,
+  "ua": "Mozilla/5.0 (Android 15; Mobile; rv:151.0) Gecko/151.0 Firefox/151.0",
+  "requested_url": "https://en.wikipedia.org/wiki/Firefox",
+  "marionette_navigate_wall_s": 0.92,
+  "navigate_error": null
+ },
+ {
+  "readyState": "complete",
+  "url": "https://www.mozilla.org/en-US/",
+  "title": "Mozilla - Internet for people, not profit (US)",
+  "navigation": {
+   "name": "https://www.mozilla.org/en-US/",
+   "entryType": "navigation",
+   "startTime": 0,
+   "duration": 876.211745,
+   "initiatorType": "navigation",
+   "nextHopProtocol": "h2",
+   "workerStart": 0,
+   "redirectStart": 0,
+   "redirectEnd": 0,
+   "fetchStart": 0.019077,
+   "domainLookupStart": 53.915097,
+   "domainLookupEnd": 55.059484,
+   "connectStart": 55.259407,
+   "connectEnd": 128.770309,
+   "secureConnectionStart": 79.193373,
+   "requestStart": 128.946693,
+   "responseStart": 172.13531,
+   "responseEnd": 178.52616700000002,
+   "transferSize": 19109,
+   "encodedBodySize": 18809,
+   "decodedBodySize": 111771,
+   "responseStatus": 200,
+   "contentType": "text/html",
+   "serverTiming": [],
+   "unloadEventStart": 0,
+   "unloadEventEnd": 0,
+   "domInteractive": 689.519939,
+   "domContentLoadedEventStart": 689.8723239999999,
+   "domContentLoadedEventEnd": 700.849268,
+   "domComplete": 875.893821,
+   "loadEventStart": 875.9163599999999,
+   "loadEventEnd": 876.211745,
+   "type": "navigate",
+   "redirectCount": 0
+  },
+  "paint": [
+   {
+    "name": "first-contentful-paint",
+    "startTime": 614.9309549999999
+   }
+  ],
+  "devicePixelRatio": 1.7647058823529411,
+  "innerWidth": 407,
+  "innerHeight": 775,
+  "ua": "Mozilla/5.0 (Android 15; Mobile; rv:151.0) Gecko/151.0 Firefox/151.0",
+  "requested_url": "https://www.mozilla.org/en-US/",
+  "marionette_navigate_wall_s": 0.899,
+  "navigate_error": null
+ },
+ {
+  "readyState": "complete",
+  "url": "https://duckduckgo.com/",
+  "title": "DuckDuckGo - Protection. Privacy. Peace of mind.",
+  "navigation": {
+   "name": "https://duckduckgo.com/",
+   "entryType": "navigation",
+   "startTime": 0,
+   "duration": 2025.934604,
+   "initiatorType": "navigation",
+   "nextHopProtocol": "h2",
+   "workerStart": 0,
+   "redirectStart": 0,
+   "redirectEnd": 0,
+   "fetchStart": 0.063,
+   "domainLookupStart": 42.988927000000004,
+   "domainLookupEnd": 43.505312999999994,
+   "connectStart": 43.680928,
+   "connectEnd": 142.003268,
+   "secureConnectionStart": 81.944462,
+   "requestStart": 142.191884,
+   "responseStart": 199.36891500000002,
+   "responseEnd": 199.36891500000002,
+   "transferSize": 63281,
+   "encodedBodySize": 62981,
+   "decodedBodySize": 275401,
+   "responseStatus": 200,
+   "contentType": "text/html",
+   "serverTiming": [],
+   "unloadEventStart": 0,
+   "unloadEventEnd": 0,
+   "domInteractive": 453.009778,
+   "domContentLoadedEventStart": 773.146623,
+   "domContentLoadedEventEnd": 800.4635989999999,
+   "domComplete": 2025.6697570000001,
+   "loadEventStart": 2025.6857570000002,
+   "loadEventEnd": 2025.934604,
+   "type": "navigate",
+   "redirectCount": 0
+  },
+  "paint": [
+   {
+    "name": "first-contentful-paint",
+    "startTime": 503.749797
+   }
+  ],
+  "devicePixelRatio": 1.7647058823529411,
+  "innerWidth": 407,
+  "innerHeight": 775,
+  "ua": "Mozilla/5.0 (Android 15; Mobile; rv:151.0) Gecko/151.0 Firefox/151.0",
+  "requested_url": "https://duckduckgo.com/",
+  "marionette_navigate_wall_s": 2.035,
+  "navigate_error": null
+ }
+]

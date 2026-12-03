@@ -1,0 +1,296 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Sun, 29 Nov 2026 19:57:47 +0100
+Subject: [PATCH] Bug sorrel-furios-1 - Treat GTK toplevels as occluded while
+ the desktop screen shield is active. r?
+
+Why:
+  On Wayland a window cannot learn that nothing of it is visible: GTK only
+  reports GdkVisibilityNotify on X11, so nsWindow never becomes "fully
+  occluded" and pages keep working at full cost while the screen is locked
+  or blanked. On a FuriPhone FLX1s (Phosh) a playing 1080p30 video kept the
+  whole browser at ~0.47 cores with the panel off (video decoding, demuxing
+  and compositing of frames nobody sees). Windows Firefox handles the same
+  situation with widget.windows.window_occlusion_tracking_display_state and
+  _session_lock.
+
+What:
+  - nsAppShell (parent, MOZ_ENABLE_DBUS): a session-bus proxy for
+    org.gnome.ScreenSaver (GNOME Shell, Phosh; no auto-start, no properties)
+    follows ActiveChanged(b) and the initial GetActive(); a reply that
+    arrives after StopDBusListening() is ignored.
+  - nsWindow: toplevel occlusion = X11 visibility OR (screen shield active
+    AND widget.gtk.screen-shield-occlusion.enabled). Occluded windows go
+    through the existing OcclusionStateChanged ->
+    CanonicalBrowsingContext::RecomputeAppWindowVisibility path, i.e. they
+    behave like minimized windows: documents hidden (video decoding suspended
+    after media.suspend-background-video.delay-ms while audio continues,
+    rAF/timers throttled), compositor paused; everything resumes when the
+    shield goes away. Windows mapped while the shield is up start occluded.
+  - Pref widget.gtk.screen-shield-occlusion.enabled, default false (upstream
+    behaviour unchanged); Sorrel enables it in its default prefs.
+
+Measured (FLX1s, Phosh, 1080p30 H.264 HW video, panel blanked via
+org.gnome.Mutter.DisplayConfig PowerSaveMode, tests/video/screen_off.sh):
+whole browser 0.47 -> 0.27 cores over the first 23 s (video decode suspends
+after the 10 s delay: parent 0.05, RDD 0.04 cores), playback continues,
+frames presented again after unblank, no decoder errors.
+
+Upstream status: not filed (Core: Widget: Gtk). Rebase risk: low-medium
+(nsAppShell D-Bus setup and nsWindow occlusion code are touched by upstream
+from time to time).
+---
+ modules/libpref/init/StaticPrefList.yaml | 12 ++++
+ widget/gtk/nsAppShell.cpp                | 72 ++++++++++++++++++++++++
+ widget/gtk/nsAppShell.h                  |  5 ++
+ widget/gtk/nsWindow.cpp                  | 45 ++++++++++++++-
+ widget/gtk/nsWindow.h                    | 11 ++++
+ 5 files changed, 144 insertions(+), 1 deletion(-)
+
+diff --git a/modules/libpref/init/StaticPrefList.yaml b/modules/libpref/init/StaticPrefList.yaml
+index c73a83af7c53d7653e75c14e05e0f6868289ad3f..3d4fd2ad683b9b2dd95c0e281a66fd0e74ecafd9 100644
+--- a/modules/libpref/init/StaticPrefList.yaml
++++ b/modules/libpref/init/StaticPrefList.yaml
+@@ -21316,6 +21316,18 @@
+   mirror: always
+ #endif
+ 
++# While the desktop's screen shield is active (lock screen or blanked screen,
++# org.gnome.ScreenSaver ActiveChanged on the session bus: GNOME Shell, Phosh),
++# treat toplevel windows as fully occluded, like minimized ones: their
++# documents become hidden (video decoding is suspended while audio keeps
++# playing, requestAnimationFrame and timers are throttled) and compositing is
++# paused. Wayland has no other way to tell a window that nothing of it is
++# visible.
++- name: widget.gtk.screen-shield-occlusion.enabled
++  type: bool
++  value: false
++  mirror: always
++
+ # Whether native GTK global menubar support is enabled.
+ # Disabled because there are some minor bugs and it needs deeper integration
+ # with the front-end.
+diff --git a/widget/gtk/nsAppShell.cpp b/widget/gtk/nsAppShell.cpp
+index bd3b87e31d08efa9ee0bb662ffb85469d1694e5f..ed69508342b317f07e107884aabc055c06d94804 100644
+--- a/widget/gtk/nsAppShell.cpp
++++ b/widget/gtk/nsAppShell.cpp
+@@ -269,6 +269,30 @@ void nsAppShell::DBusTimedatePropertiesChangedCallback(GDBusProxy* aProxy,
+   nsBaseAppShell::OnSystemTimezoneChange();
+ }
+ 
++// org.gnome.ScreenSaver ActiveChanged(b) / GetActive() -> (b): the screen
++// shield (lock screen or blanked screen) is up. See
++// widget.gtk.screen-shield-occlusion.enabled.
++static void SetScreenShieldActiveFromVariant(GVariant* aParameters) {
++  if (!aParameters ||
++      !g_variant_is_of_type(aParameters, G_VARIANT_TYPE("(b)"))) {
++    return;
++  }
++  gboolean active = FALSE;
++  g_variant_get(aParameters, "(b)", &active);
++  nsWindow::SetScreenShieldActive(active);
++}
++
++void nsAppShell::DBusScreenSaverCallback(GDBusProxy* aProxy,
++                                         gchar* aSenderName,
++                                         gchar* aSignalName,
++                                         GVariant* aParameters,
++                                         gpointer aUserData) {
++  if (g_strcmp0(aSignalName, "ActiveChanged")) {
++    return;
++  }
++  SetScreenShieldActiveFromVariant(aParameters);
++}
++
+ void nsAppShell::DBusConnectClientResponse(GObject* aObject,
+                                            GAsyncResult* aResult,
+                                            gpointer aUserData) {
+@@ -285,6 +309,33 @@ void nsAppShell::DBusConnectClientResponse(GObject* aObject,
+   }
+ 
+   RefPtr self = static_cast<nsAppShell*>(aUserData);
++  if (!strcmp(g_dbus_proxy_get_name(proxyClient), "org.gnome.ScreenSaver")) {
++    self->mScreenSaverProxy = std::move(proxyClient);
++    g_signal_connect(self->mScreenSaverProxy, "g-signal",
++                     G_CALLBACK(DBusScreenSaverCallback), self);
++    // Initial state; fails harmlessly when no screen saver service runs.
++    // The cancellable rides along (one reference) so that a reply already
++    // queued when StopDBusListening() cancels it is not applied.
++    GCancellable* cancellable = self->mScreenSaverProxyCancellable;
++    if (!cancellable) {
++      return;
++    }
++    g_dbus_proxy_call(
++        self->mScreenSaverProxy, "GetActive", nullptr, G_DBUS_CALL_FLAGS_NONE,
++        -1, cancellable,
++        [](GObject* aSource, GAsyncResult* aResult, gpointer aUserData) {
++          RefPtr<GCancellable> cancellable =
++              dont_AddRef(static_cast<GCancellable*>(aUserData));
++          GUniquePtr<GError> error;
++          RefPtr<GVariant> result = dont_AddRef(g_dbus_proxy_call_finish(
++              G_DBUS_PROXY(aSource), aResult, getter_Transfers(error)));
++          if (result && !g_cancellable_is_cancelled(cancellable)) {
++            SetScreenShieldActiveFromVariant(result);
++          }
++        },
++        g_object_ref(cancellable));
++    return;
++  }
+   if (!strcmp(g_dbus_proxy_get_name(proxyClient), "org.freedesktop.login1")) {
+     self->mLogin1Proxy = std::move(proxyClient);
+     g_signal_connect(self->mLogin1Proxy, "g-signal",
+@@ -333,6 +384,17 @@ void nsAppShell::StartDBusListening() {
+ 
+   mLogin1ProxyCancellable = dont_AddRef(g_cancellable_new());
+   mTimedate1ProxyCancellable = dont_AddRef(g_cancellable_new());
++  mScreenSaverProxyCancellable = dont_AddRef(g_cancellable_new());
++
++  // Screen shield (lock/blank) state for window occlusion; the pref is checked
++  // when the state is applied (prefs may not be loaded yet at this point).
++  g_dbus_proxy_new_for_bus(
++      G_BUS_TYPE_SESSION,
++      GDBusProxyFlags(G_DBUS_PROXY_FLAGS_DO_NOT_LOAD_PROPERTIES |
++                      G_DBUS_PROXY_FLAGS_DO_NOT_AUTO_START),
++      nullptr, "org.gnome.ScreenSaver", "/org/gnome/ScreenSaver",
++      "org.gnome.ScreenSaver", mScreenSaverProxyCancellable,
++      reinterpret_cast<GAsyncReadyCallback>(DBusConnectClientResponse), this);
+ 
+   g_dbus_proxy_new_for_bus(
+       G_BUS_TYPE_SYSTEM, G_DBUS_PROXY_FLAGS_NONE, nullptr,
+@@ -414,6 +476,16 @@ void nsAppShell::StopDBusListening() {
+   }
+   mTimedate1Proxy = nullptr;
+ 
++  if (mScreenSaverProxy) {
++    g_signal_handlers_disconnect_matched(mScreenSaverProxy, G_SIGNAL_MATCH_DATA,
++                                         0, 0, nullptr, nullptr, this);
++  }
++  if (mScreenSaverProxyCancellable) {
++    g_cancellable_cancel(mScreenSaverProxyCancellable);
++    mScreenSaverProxyCancellable = nullptr;
++  }
++  mScreenSaverProxy = nullptr;
++
+   DBusConnectionCheck();
+   if (mDBusGetCancellableSession) {
+     g_cancellable_cancel(mDBusGetCancellableSession);
+diff --git a/widget/gtk/nsAppShell.h b/widget/gtk/nsAppShell.h
+index d92017849a087dfec191805b865e53103fd9c072..b53f5f10498a5487784dc5691fed5ba612574fcc 100644
+--- a/widget/gtk/nsAppShell.h
++++ b/widget/gtk/nsAppShell.h
+@@ -52,6 +52,9 @@ class nsAppShell : public nsBaseAppShell {
+                                                     gchar* aSignalName,
+                                                     GVariant* aParameters,
+                                                     gpointer aUserData);
++  static void DBusScreenSaverCallback(GDBusProxy* aProxy, gchar* aSenderName,
++                                      gchar* aSignalName, GVariant* aParameters,
++                                      gpointer aUserData);
+   static void DBusConnectClientResponse(GObject* aObject, GAsyncResult* aResult,
+                                         gpointer aUserData);
+   static void DBusConnectionCheck();
+@@ -83,6 +86,8 @@ class nsAppShell : public nsBaseAppShell {
+   RefPtr<GCancellable> mLogin1ProxyCancellable;
+   RefPtr<GDBusProxy> mTimedate1Proxy;
+   RefPtr<GCancellable> mTimedate1ProxyCancellable;
++  RefPtr<GDBusProxy> mScreenSaverProxy;
++  RefPtr<GCancellable> mScreenSaverProxyCancellable;
+   RefPtr<GDBusConnection> mDBusConnectionSession;
+   RefPtr<GDBusConnection> mDBusConnectionSystem;
+   RefPtr<GCancellable> mDBusGetCancellableSession;
+diff --git a/widget/gtk/nsWindow.cpp b/widget/gtk/nsWindow.cpp
+index 8ebbadf06cb062ef735e226484212c979dc87035..144f96f4e2f41e7f16cf89f0040cfee54c43e431 100644
+--- a/widget/gtk/nsWindow.cpp
++++ b/widget/gtk/nsWindow.cpp
+@@ -7435,6 +7435,9 @@ void nsWindow::OnMap() {
+ 
+   RefreshWindowClass();
+ 
++  // A window mapped while the screen shield is up starts out occluded.
++  UpdateOcclusionState();
++
+   OnMapNative();
+ 
+   LOG("  finished, GdkWindow %p XID 0x%lx\n", mGdkWindow, GetX11Window());
+@@ -7478,12 +7481,52 @@ void nsWindow::OnUnmap() {
+   }
+ }
+ 
++bool nsWindow::sScreenShieldActive = false;
++
+ void nsWindow::NotifyOcclusionState(OcclusionState aState) {
+   if (!IsTopLevelWidget()) {
+     return;
+   }
++  mIsVisibilityObscured = aState == OcclusionState::OCCLUDED;
++  UpdateOcclusionState();
++}
++
++/* static */
++void nsWindow::SetScreenShieldActive(bool aActive) {
++  MOZ_ASSERT(NS_IsMainThread());
++  if (sScreenShieldActive == aActive) {
++    return;
++  }
++  sScreenShieldActive = aActive;
++  // Collect first: notifying a window can run script that opens or closes
++  // windows. The GList does not own the GtkWindows.
++  nsTArray<RefPtr<nsWindow>> windows;
++  GList* toplevels = gtk_window_list_toplevels();
++  for (GList* l = toplevels; l; l = l->next) {
++    auto* window =
++        static_cast<nsWindow*>(g_object_get_data(G_OBJECT(l->data), "nsWindow"));
++    if (window && window->IsTopLevelWidget() && !window->IsDestroyed()) {
++      windows.AppendElement(window);
++    }
++  }
++  g_list_free(toplevels);
++  for (const auto& window : windows) {
++    if (!window->IsDestroyed()) {
++      window->UpdateOcclusionState();
++    }
++  }
++}
+ 
+-  bool isFullyOccluded = aState == OcclusionState::OCCLUDED;
++void nsWindow::UpdateOcclusionState() {
++  if (!IsTopLevelWidget()) {
++    return;
++  }
++  // The pref is applied here, not when the D-Bus state arrives: the initial
++  // state can arrive before prefs are loaded.
++  bool isFullyOccluded =
++      mIsVisibilityObscured ||
++      (sScreenShieldActive &&
++       StaticPrefs::widget_gtk_screen_shield_occlusion_enabled());
+   if (mIsFullyOccluded == isFullyOccluded) {
+     return;
+   }
+diff --git a/widget/gtk/nsWindow.h b/widget/gtk/nsWindow.h
+index 5f6b5c1fdfb24bdd6572cb57c3becdceb7f6c218..0d80c23cfcded774be6e1470d8928ce851dcca46 100644
+--- a/widget/gtk/nsWindow.h
++++ b/widget/gtk/nsWindow.h
+@@ -515,6 +515,11 @@ class nsWindow : public nsIWidget {
+ 
+   void NotifyOcclusionState(mozilla::widget::OcclusionState aState) override;
+ 
++  // Screen shield (lock screen / blanked screen) state from the desktop (raw,
++  // the pref widget.gtk.screen-shield-occlusion.enabled is applied when the
++  // occlusion state is evaluated). Updates every toplevel.
++  static void SetScreenShieldActive(bool aActive);
++
+   static nsWindow* GetWindow(GdkWindow* window);
+ 
+   /**
+@@ -547,6 +552,12 @@ class nsWindow : public nsIWidget {
+   static void SessionRestoreFinished();
+ 
+  protected:
++  // Combines X11 visibility and the screen shield into mIsFullyOccluded.
++  void UpdateOcclusionState();
++  // Fully obscured according to the last GdkVisibilityNotify (X11).
++  bool mIsVisibilityObscured = false;
++  static bool sScreenShieldActive;
++
+   virtual ~nsWindow();
+ 
+   virtual void CreateNative() {}

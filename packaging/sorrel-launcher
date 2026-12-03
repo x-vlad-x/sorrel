@@ -1,0 +1,14 @@
+#!/bin/sh
+# sorrel — start Sorrel. Installed by the sorrel .deb as /usr/bin/sorrel. MPL-2.0.
+#
+# The desktop entry runs "sorrel", i.e. this script. Gecko compares the default browser's command
+# with MOZ_APP_LAUNCHER (else its own binary) and uses it for "make default" and session restore,
+# so it is set to this script rather than to /usr/lib/sorrel/sorrel.
+# SORREL_APP_BIN overrides the started binary (default /usr/lib/sorrel/sorrel).
+
+APP_BIN="${SORREL_APP_BIN:-/usr/lib/sorrel/sorrel}"
+if [ -z "${MOZ_APP_LAUNCHER:-}" ] && [ -x /usr/bin/sorrel ]; then
+  MOZ_APP_LAUNCHER=/usr/bin/sorrel
+  export MOZ_APP_LAUNCHER
+fi
+exec "$APP_BIN" "$@"

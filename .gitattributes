@@ -1,0 +1,10 @@
+# Line endings: everything is LF; images and icons are binary.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.jpg binary
+# Patches are applied byte for byte (git am) and carry base85 binary hunks: no conversion.
+*.patch -text
+# Measurement summaries and raw research notes do not count as code in language statistics.
+bench/results/** linguist-documentation
+docs/research/** linguist-documentation
