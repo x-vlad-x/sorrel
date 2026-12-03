@@ -188,6 +188,19 @@ check "browser started" test "$RC" = 0 -a -f "$STUB_ARGS"
 check "old root untouched" test -d "$H/.mozilla/furifox" -a ! -L "$H/.mozilla/furifox"
 check "new root untouched" test "$(cat "$H/.config/sorrel/sorrel/profiles.ini")" = mine
 
+echo "--- 8b. unused Sorrel root (created by a -profile run, no profiles.ini): set aside, then moved"
+new_home stray
+make_root "$H/.config/mozilla/furifox"
+mkdir -p "$H/.config/sorrel/sorrel/Profile Groups" "$H/.cache/sorrel/sorrel" "$H/.cache/mozilla/furifox"
+echo stray > "$H/.config/sorrel/sorrel/Profile Groups/x"; echo c > "$H/.cache/mozilla/furifox/c"
+run_launcher
+check "browser started" test "$RC" = 0 -a -f "$STUB_ARGS"
+check "Furifox data moved" test -f "$H/.config/sorrel/sorrel/profiles.ini" -a -L "$H/.config/mozilla/furifox"
+check "cache moved past an empty cache dir" test -f "$H/.cache/sorrel/sorrel/c"
+check "unused root kept aside" test "$(cat "$H/.config/sorrel/sorrel.unused-before-migration/Profile Groups/x")" = stray
+run_launcher
+check "second run: no change" test -d "$H/.config/sorrel/sorrel.unused-before-migration" -a ! -e "$H/.config/sorrel/sorrel.unused-before-migration.1"
+
 echo "--- 9. interrupted after the move (pending marker): finished on the next start"
 new_home resume
 make_root "$H/.config/mozilla/furifox"

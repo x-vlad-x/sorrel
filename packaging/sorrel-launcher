@@ -198,8 +198,15 @@ sorrel_migrate() {
       sorrel_finish_migration "$_new" "$(sed -n 1p "$_new/.furifox-migration-pending")" ||
         { sorrel_notify "Could not finish moving the Furifox profile in $_new."; return 1; }
       sorrel_log "finished moving the Furifox profile folder to $_new"
+      return 0
     fi
-    return 0
+    # A root without profiles.ini has never been used through the profile manager: Sorrel started
+    # with -profile (a web app on the Sorrel runtime, a test run) creates it but registers nothing
+    # in it. It must not block the move, so it is set aside below (not deleted).
+    if [ -L "$_new" ] || [ ! -d "$_new" ] || [ -e "$_new/profiles.ini" ]; then return 0; fi
+    _stray=$_new
+  else
+    _stray=""
   fi
 
   # Furifox's root: the legacy dir wins when it exists (same rule as above)
@@ -209,6 +216,8 @@ sorrel_migrate() {
     if [ -d "$_d" ]; then _old=$_d; break; fi
   done
   [ -n "$_old" ] || return 0
+  # with an unused Sorrel root in the way, only a Furifox root that has profiles is worth moving
+  if [ -n "$_stray" ] && [ ! -f "$_old/profiles.ini" ]; then return 0; fi
 
   if sorrel_old_in_use "$_old"; then
     sorrel_notify "Furifox is still running. Close it, then start Sorrel again to take over its profile."
@@ -220,6 +229,13 @@ sorrel_migrate() {
   if [ "$(stat -c %d "$_old")" != "$(stat -c %d "$_parent")" ]; then
     sorrel_notify "The Furifox profile $_old is on another file system than $_parent; move it there by hand or start with SORREL_NO_MIGRATE=1."
     return 1
+  fi
+  if [ -n "$_stray" ]; then
+    _aside="$_stray.unused-before-migration"
+    if [ -e "$_aside" ] || [ -L "$_aside" ]; then _aside="$_aside.$(date +%s)"; fi
+    mv -T -- "$_stray" "$_aside" || {
+      sorrel_notify "Could not move the unused folder $_stray aside to take over the Furifox profile."; return 1; }
+    sorrel_log "moved the unused Sorrel folder $_stray aside to $_aside"
   fi
   printf '%s\n' "$_old" > "$_old/.furifox-migration-pending" || {
     sorrel_notify "Could not prepare the move of the Furifox profile $_old."; return 1; }
@@ -237,6 +253,8 @@ sorrel_migrate() {
   # cache: same rule as Firefox (XDG only), best effort
   _cache=${XDG_CACHE_HOME:-}
   case $_cache in /*) ;; *) _cache="$_home/.cache" ;; esac
+  # an empty cache dir left by a -profile run is no reason to keep the old cache apart
+  rmdir "$_cache/sorrel/sorrel" 2>/dev/null || true
   if [ -d "$_cache/mozilla/furifox" ] && [ ! -L "$_cache/mozilla/furifox" ] &&
      [ ! -e "$_cache/sorrel/sorrel" ] && (umask 077 && mkdir -p "$_cache/sorrel") 2>/dev/null &&
      [ "$(stat -c %d "$_cache/mozilla/furifox")" = "$(stat -c %d "$_cache/sorrel")" ]; then
