@@ -208,6 +208,7 @@ export class Shell {
       if (input) {
         input.addEventListener("focus", () => this.setEditing(true));
         input.addEventListener("blur", () => this.setEditing(false));
+        this.keepFocusOnSearchSwitcher();
       }
     }
     this.updateMode();
@@ -334,6 +335,48 @@ export class Shell {
       this.closeOverlay();
     }
     this.updateReloadButton();
+  }
+
+  /**
+   * The search engine button at the start of the address field (Firefox's unified search button)
+   * is shown only while editing, and editing ends when the field loses the focus. Both a tap on the
+   * button and the opening of its engine list (a XUL panel blurs the focused element when it
+   * opens) took the focus away: the button was hidden under the finger, the on-screen keyboard
+   * went down and resized the window, and the list closed again at once - only the default engine
+   * could ever be used. On the phone the focus now stays in the field while the button, the cross
+   * inside it (leave the engine) or a row of the list is pressed and while the list is open: the
+   * list opens above the field, the keyboard stays, and a picked engine applies to what is typed
+   * next.
+   */
+  keepFocusOnSearchSwitcher() {
+    const urlbar = this.win.gURLBar;
+    const SWITCHER = ".searchmode-switcher, .searchmode-switcher-panel";
+    // Capturing: the cross stops the propagation of its mousedown. Elements are looked up per
+    // event, the urlbar may build or rebuild the button after this runs.
+    urlbar.addEventListener(
+      "mousedown",
+      event => {
+        if (this.mobile && this.editing && event.button === 0 && event.target.closest?.(SWITCHER)) {
+          event.preventDefault();
+        }
+      },
+      true
+    );
+    // noautofocus is read by the popup manager right after popupshowing. A list opened from the
+    // keyboard (or in a desktop-sized window) keeps Firefox's behaviour: the focus moves into it,
+    // so the arrow keys walk the list.
+    urlbar.addEventListener("popupshowing", event => {
+      const panel = event.target;
+      if (!panel.matches?.(".searchmode-switcher-panel")) {
+        return;
+      }
+      const byKeyboard = panel.querySelector("panel-list")?.wasOpenedByKeyboard;
+      if (this.mobile && this.editing && !byKeyboard) {
+        panel.setAttribute("noautofocus", "true");
+      } else {
+        panel.removeAttribute("noautofocus");
+      }
+    });
   }
 
   cancelEditing() {

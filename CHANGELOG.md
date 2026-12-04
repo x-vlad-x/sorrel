@@ -4,6 +4,9 @@ Versions are those of the Debian package: the Firefox version, then the package 
 
 ## Unreleased
 
+- The search engine button in the address field works on the phone: tapping it opens the list of
+  search engines and the chosen engine is used for the search. Before, the tap closed the keyboard
+  and the list at once, so only the default engine could be used.
 - Speedometer 3.1 measured again with the phone interface: under equal conditions it scores the same
   as without it (8.01 vs 8.05). The lower score of an installed Sorrel (7.1) comes from Speedometer's
   `width=850` viewport, which a phone browser honours, and from extensions installed by OS packages,

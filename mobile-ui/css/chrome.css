@@ -495,8 +495,9 @@
   font-size: 16px;
 }
 
-/* keyboard shortcuts next to menu entries mean nothing on a phone */
+/* keyboard shortcuts next to menu entries (XUL menus, panels, panel-list items) mean nothing on a phone */
 :root[mui-touch] panel .subviewbutton[shortcut]::after,
+:root[mui-touch] panel-item::part(shortcut),
 :root[mui-touch] menupopup :is(.menu-accel-container, .menu-accel, .menu-iconic-accel) {
   display: none !important;
 }
