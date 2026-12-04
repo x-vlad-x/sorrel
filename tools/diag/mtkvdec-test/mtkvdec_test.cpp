@@ -10,6 +10,12 @@
 //   --dump PATH       write the first de-tiled frame as raw I420 (/tmp only)
 //   --frames N        stop after N access units
 //   --realtime FPS    feed at most FPS access units per second (latency test)
+//   --operating-rate N  driver control "Vdec Operating Rate" (decoder clock hint)
+//   --priority N      driver control "Vdec Realtime Priority" (-128..1, semantics undocumented)
+//   --rate-at F R     set the operating rate R after F output frames (runtime change)
+//   --memload MBPS    a CPU thread copies MBPS MB/s (1 MiB memcpy out of 64 MiB) while decoding,
+//                     to measure how other memory traffic (de-tiling, texture uploads) slows
+//                     the hardware decoder
 // Prints per-instance: frames, fps, CPU seconds (whole process), de-tile time.
 #include "MtkV4l2Core.h"
 
@@ -107,12 +113,14 @@ struct Args {
   const char* mDump = nullptr;
   size_t mMaxUnits = 0;
   double mRealtimeFps = 0;
+  uint32_t mRateAtFrame = 0, mRateAt = 0;
+  double mMemLoadMBps = 0;
 };
 
 struct Result {
   int mId = 0;
   uint32_t mFrames = 0, mCorrupted = 0, mFlushes = 0;
-  double mFirstFrame = -1, mWall = 0, mDetile = 0;
+  double mFirstFrame = -1, mWall = 0, mDetile = 0, mRateChangedAt = 0;
   double mMaxLatencyMs = 0, mSumLatencyMs = 0;
   std::string mError;
   PictureInfo mPic;
@@ -212,6 +220,11 @@ void* Run(void* aResult) {
       res->mError = "Release: " + dec->LastError();
       goto done;
     }
+    if (gArgs.mRateAtFrame && res->mFrames == gArgs.mRateAtFrame) {
+      // operating rate changed while decoding (frames after this one)
+      dec->SetPerformanceHints(gArgs.mRateAt, Options::kPriorityUnset);
+      res->mRateChangedAt = Now() - t0;
+    }
     if (!flushed && gArgs.mFlushAt >= 0 && res->mFrames == uint32_t(gArgs.mFlushAt)) {
       if (dec->Flush() == Status::Error) {
         res->mError = "Flush: " + dec->LastError();
@@ -229,6 +242,31 @@ done:
 
 }  // namespace
 
+volatile bool gStopMemLoad = false;
+double gMemLoadDone = 0;
+
+// Copies at a fixed rate until gStopMemLoad; the result is the achieved rate in MB/s.
+void* MemLoad(void*) {
+  const size_t total = 64 << 20, chunk = 1 << 20;
+  std::vector<uint8_t> a(total, 1), b(total, 2);
+  const double t0 = Now();
+  size_t off = 0;
+  double copied = 0;
+  while (!gStopMemLoad) {
+    if (copied < gArgs.mMemLoadMBps * 1e6 * (Now() - t0)) {
+      memcpy(b.data() + off, a.data() + off, chunk);
+      __asm__ volatile("" ::"r"(b.data()) : "memory");  // keep the copy
+      off = (off + chunk) % total;
+      copied += chunk;
+    } else {
+      struct timespec ts = {0, 200000};
+      nanosleep(&ts, nullptr);
+    }
+  }
+  gMemLoadDone = copied / 1e6 / (Now() - t0);
+  return nullptr;
+}
+
 int main(int argc, char** argv) {
   const char* path = nullptr;
   for (int i = 1; i < argc; i++) {
@@ -240,6 +278,15 @@ int main(int argc, char** argv) {
     else if (a == "--dump" && i + 1 < argc) gArgs.mDump = argv[++i];
     else if (a == "--frames" && i + 1 < argc) gArgs.mMaxUnits = strtoul(argv[++i], nullptr, 10);
     else if (a == "--realtime" && i + 1 < argc) gArgs.mRealtimeFps = atof(argv[++i]);
+    else if (a == "--operating-rate" && i + 1 < argc)
+      gArgs.mOptions.mOperatingRate = strtoul(argv[++i], nullptr, 10);
+    else if (a == "--priority" && i + 1 < argc)
+      gArgs.mOptions.mRealtimePriority = atoi(argv[++i]);
+    else if (a == "--rate-at" && i + 2 < argc) {
+      gArgs.mRateAtFrame = strtoul(argv[++i], nullptr, 10);
+      gArgs.mRateAt = strtoul(argv[++i], nullptr, 10);
+    }
+    else if (a == "--memload" && i + 1 < argc) gArgs.mMemLoadMBps = atof(argv[++i]);
     else if (a[0] == '-') { fprintf(stderr, "unknown option %s\n", a.c_str()); return 2; }
     else path = argv[i];
   }
@@ -271,6 +318,8 @@ int main(int argc, char** argv) {
          clip.mUnits.size(), gArgs.mOptions.mIonCached, gArgs.mDetile, gArgs.mThreads);
   std::vector<Result> results(gArgs.mThreads);
   std::vector<pthread_t> threads(gArgs.mThreads);
+  pthread_t memLoad;
+  if (gArgs.mMemLoadMBps > 0) pthread_create(&memLoad, nullptr, MemLoad, nullptr);
   double cpu0 = CpuSeconds(), t0 = Now();
   for (int i = 0; i < gArgs.mThreads; i++) {
     results[i].mId = i;
@@ -278,8 +327,18 @@ int main(int argc, char** argv) {
   }
   for (int i = 0; i < gArgs.mThreads; i++) pthread_join(threads[i], nullptr);
   double wall = Now() - t0, cpu = CpuSeconds() - cpu0;
+  if (gArgs.mMemLoadMBps > 0) {
+    gStopMemLoad = true;
+    pthread_join(memLoad, nullptr);
+    printf("memload %.0f MB/s copied (asked %.0f)\n", gMemLoadDone, gArgs.mMemLoadMBps);
+  }
   int rc = 0;
   for (const Result& r : results) {
+    if (r.mRateChangedAt > 0) {
+      // throughput after the runtime rate change
+      printf("[%d] rate changed at %.3fs: fps after = %.1f\n", r.mId, r.mRateChangedAt,
+             r.mWall > r.mRateChangedAt ? (r.mFrames - gArgs.mRateAtFrame) / (r.mWall - r.mRateChangedAt) : 0);
+    }
     printf("[%d] frames=%u corrupted=%u flushes=%u first=%.1fms wall=%.3fs fps=%.1f detile=%.2fms/frame "
            "latency avg=%.1fms max=%.1fms pic=%c%c%c%c %ux%u visible %ux%u bpl=%u size=%u capbufs=%u%s%s\n",
            r.mId, r.mFrames, r.mCorrupted, r.mFlushes, r.mFirstFrame * 1000, r.mWall,

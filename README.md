@@ -118,9 +118,12 @@ decoding.
 
 Together the two steps raise Speedometer 3.1 from 5.49 to 8.17. Speedometer is part of the PGO
 training set, as in Mozilla's own builds; JetStream is not. These runs measure the browser without
-the phone interface. With the phone interface on, as installed, Speedometer 3.1 scores 7.2 instead of
-8.1 on the same build (n=2). All numbers come from one FLX1s+ (MT6877); other devices were not
-measured.
+the phone interface. The phone interface itself does not change the score (8.01 against 8.05 under
+equal conditions, n=3). As installed it scores lower for two reasons that are not the interface's
+own code: it honours the `width=850` viewport of Speedometer's page as a phone browser must (7.56), and
+it turns on extensions installed by OS packages, such as uBlock Origin on the test phone (7.10); see
+[docs/MEASUREMENTS.md](docs/MEASUREMENTS.md). All numbers come from one FLX1s+ (MT6877); other
+devices were not measured.
 
 ## Installing
 
@@ -176,9 +179,13 @@ If you use PWAsForFirefox, its web apps can run on Sorrel instead of a downloade
 
 ## Known limitations
 
-- One CPU copy per video frame remains: the decoder's tiled output is converted while it is written
-  into the image sent to the compositor. A zero-copy path needs GPU buffer sharing that the phone's
-  graphics stack does not offer to the browser yet.
+- 4K video at 60 frames per second still drops frames: 3–13 % for VP9 at 24 Mbit/s, about 35 % for
+  H.264 at 30 Mbit/s (2160p30 and lower resolutions play without loss). Every frame is copied twice
+  on the way to the screen: the decoder's tiled output is converted while it is written into the
+  image sent to the compositor, and the GPU driver copies that image again when it uploads it as a
+  texture. The hardware decoder shares the memory bandwidth with these copies. Fewer copies need
+  decoding into buffers that the GPU samples directly (gralloc), which the browser does not use yet;
+  see [docs/research/video-4k60.md](docs/research/video-4k60.md).
 - WebGL and WebRender run on the vendor Mali driver through libhybris. WebGPU is not available:
   the driver offers only Vulkan 1.1 and no DRM render node.
 - The hardware decoder needs the vendor property `vendor.mtk.vdec.frame.layout.mode=0`, which

@@ -44,6 +44,10 @@ enc vp9_1080p30_${SECS}s.webm 1920x1080 30 \
   "-c:v libvpx-vp9 -b:v 3M -deadline good -cpu-used 4 -row-mt 1 -tile-columns 2 -threads 16" "$OPUS"
 enc vp9_2160p30_${SECS}s.webm 3840x2160 30 \
   "-c:v libvpx-vp9 -b:v 12M -deadline good -cpu-used 5 -row-mt 1 -tile-columns 3 -threads 16" "$OPUS"
+# 4K60 at YouTube's 2160p60 rates (VP9 itag 315 is ~28 Mbit/s)
+enc vp9_2160p60_${SECS}s.webm 3840x2160 60 \
+  "-c:v libvpx-vp9 -b:v 24M -deadline good -cpu-used 5 -row-mt 1 -tile-columns 3 -threads 16" "$OPUS"
+enc h264_2160p60_${SECS}s.mp4 3840x2160 60 "$X264 -b:v 30M -maxrate 40M -bufsize 60M" "$AAC"
 enc vp8_720p30_${SECS}s.webm 1280x720 30 "-c:v libvpx -b:v 2M -deadline good -cpu-used 4 -threads 8" "$OPUS"
 
 (cd "$OUT" && sha256sum -- *.mp4 *.webm > SHA256SUMS)

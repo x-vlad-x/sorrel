@@ -321,9 +321,47 @@ started below 40 °C, phone under unrelated background load (loadavg about 5).
 | same build unpacked, without the package's shell files | 8.09 / 8.09 |
 | previous 161.0-1 build, unpacked | 8.09 / 7.98 |
 
-The shell costs about 11 % on Speedometer 3.1, while scrolling and an idle page show no difference
-(previous section), so the cost is in work the shell does per page load or per DOM change. Not yet
-profiled. The release build itself matches the previous one.
+On these runs the shell looked about 11 % slower, while scrolling and an idle page show no
+difference (previous section). The release build itself matches the previous one. The breakdown below
+shows that the shell's own code is not the cause.
+
+### Where the difference comes from (2026-12-04, package 161.0-1, n=3, interleaved)
+
+A pref bisection (n=1) pointed at two conditions that the shell sets up and mcf does not; neither is
+code that runs per page load:
+
+* **Extensions of the OS packages.** The shell turns on system-scope extensions, as the system
+  firefox does (D28). The test phone has `webext-ublock-origin-firefox` installed, so uBlock Origin
+  1.67.0 was active in every fresh shell profile and inactive under mcf (checked with
+  `AddonManager` over Marionette). mcf with `extensions.autoDisableScopes=3` also scored 7.60 instead
+  of 7.99 (n=1).
+* **Speedometer's own `<meta name="viewport" content="width=850">`.** The shell turns on
+  `dom.meta-viewport.enabled`, as a phone browser has to, so the 850 px wide harness is laid out at
+  that width and zoomed out to fit the 413 px wide screen; under mcf the tag is ignored and the page
+  is laid out at 413 px. mcf without meta-viewport but with `layout.css.devPixelsPerPx=0.847`, which
+  gives the same 850 px wide layout, scored 7.57 against 7.99 (n=1): the cost comes from the wider
+  layout the page asks for, not from the viewport handling.
+
+`tools/diag/lib_launch.sh` now keeps OS-installed extensions off in its throw-away test profiles
+(`SYSTEM_EXTENSIONS=1` keeps them), so results no longer depend on what is installed on the phone.
+With that default, `speedometer.sh 3 -- shell=/usr/lib/sorrel/sorrel
+'mcf=/usr/lib/sorrel/sorrel?mobile-ui.legacy-mcf=true'` plus matched variants, each run started
+below 40 °C:
+
+| Variant | Speedometer 3.1 |
+|---|---|
+| shell, `dom.meta-viewport.enabled=false` | 8.01 (7.94 / 8.07 / 8.03) |
+| mcf | 8.05 (8.05 / 8.10 / 8.00) |
+| shell | 7.56 (7.53 / 7.59 / 7.57) |
+| mcf, `dom.meta-viewport.enabled=true` | 7.55 (7.57 / 7.51 / 7.57) |
+| shell with the OS-installed uBlock Origin (`extensions.autoDisableScopes=3`), as installed | 7.10 (7.17 / 7.18 / 6.96) |
+
+Under equal conditions the shell and mcf score the same (8.01 vs 8.05, 7.56 vs 7.55; the spread
+between runs is about ±0.05). The shell's actors, observers and style sheets have no measurable cost
+on Speedometer 3.1. Honouring the page's viewport costs about 6 %, and uBlock Origin about 6 % more;
+both apply to any browser with that setup, mcf included. Nothing in `mobile-ui/` was changed.
+Raw data (not in the repository): `speedometer-shellbisect1-*`, `speedometer-shellbisect2-*`,
+`speedometer-shell-decomp-1236/`.
 
 ## Multilingual build (D27) (2026-11-30, unpacked 0sorrel7, en-US omni.ja vs 40 locales, n=3, interleaved)
 
@@ -360,3 +398,26 @@ C 0.92/1.08/0.88 (drops 0–2); 1080p60 H.264 A 1.22/1.52/1.58 (5/3/6), C 1.41/1
 B 1.24/1.36/1.36 (12/15/11), E 1.20/1.22/1.21 (11/9/10). CPU is within noise; synthetic 60 fps on an
 empty page loses ~1 % instead of ~0.5 % — that is the cost, while the real feed improves 4–10 times.
 Raw data (not in the repository): `vq2-*`, `vq3-1080p60`, plus the harness output.
+
+## media-3: decoder operating rate (2026-12-04, D31)
+
+Decoder alone (`tools/diag/mtkvdec-test`, 600 frames, two runs): 2160p60 H.264 30 Mbit/s 73.7/73.9 →
+79.8/82.1 fps, 2160p60 VP9 24 Mbit/s 76.1/77.9 → 88.2/87.8 fps with an operating rate of 90.
+
+Browser (`bench/suites/video/hwdec_ab.sh`, 20 s, n=3, variants interleaved): the installed 161.0-1
+package tree against the same tree with the new `libxul.so` (phone shell in both), dropped frames and
+cores of the whole tree:
+
+| clip | 161.0-1 | with media-3 |
+|---|---|---|
+| VP9 2160p60 24 Mbit/s (~1270 frames) | 308, 382, 270 (1.64/1.52/1.61) | 33, 50, 166 (1.89/1.41/1.44) |
+| H.264 2160p60 30 Mbit/s (~1270) | 876, 804, 792 (1.44/1.35/1.12) | 511, 492, 430 (1.83/1.60/1.51) |
+| VP9 2160p30 (~635) | 2, 2, 1 (1.54/1.62/1.41) | 1, 1, 1 (1.40/1.15/1.43) |
+| H.264 1080p30 (~635) | 2, 1, 3 (0.78/1.04/0.90) | 2, 0, 1 (0.78/1.06/0.99) |
+
+At 4K60 more CPU goes with more frames shown. `tests/video/run_scenarios.sh` 6/6, smoke 17/17.
+
+Why 4K60 still drops frames — memory bandwidth, the texture upload of every frame; the decoder under
+a fixed copying load (`mtkvdec_test --memload`): 0/750/1500/3000 MB/s → 81/72/62/54 fps. Details and
+the page experiments (video off screen: 58–69 dropped instead of 337–468):
+[research/video-4k60.md](research/video-4k60.md). Raw data (not in the repository): `video-4k60-20261204/`.

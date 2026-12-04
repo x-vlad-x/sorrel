@@ -1,0 +1,250 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Vladislav Shadiuk <6992531+x-vlad-x@users.noreply.github.com>
+Date: Fri, 4 Dec 2026 14:59:37 +0100
+Subject: [PATCH] Bug sorrel-media-3 - Give the MediaTek decoder the stream's
+ operating rate. r?
+
+Why:
+  The downstream mtk-vcodec-dec driver has a private control "Vdec
+  Operating Rate" (0x00992010) from which the vendor VCU sizes the
+  decoder clock, like Android's MediaCodec KEY_OPERATING_RATE. Left at
+  the driver default, 2160p60 decodes at 74 fps (H.264) and 77 fps
+  (VP9) on MT6877. In the browser the decoder shares the memory
+  bandwidth with the de-tiling, the texture uploads and the GPU, so the
+  margin was gone and 4K60 video dropped a fifth to two thirds of its
+  frames.
+
+What:
+  MtkV4l2Core gets Decoder::SetPerformanceHints() for the operating rate
+  and the "Vdec Realtime Priority" control (0x00992030), sent at
+  InitOutput from Options and at any time later. The PDM leaves the
+  priority unset (no measurable effect) and derives the operating rate
+  from the sample durations: frame rate x 1.5 (decoding ahead after a
+  seek), in steps of 5, raised at once and lowered only after 60 slower
+  samples to the highest rate among them, ignored above 240 fps so that
+  content cannot hold the clock at its maximum, and sent again after a
+  flush. Failures of the control are ignored.
+
+Measured (FLX1s, decoder alone, tools/diag/mtkvdec-test, 600 frames):
+2160p60 H.264 73.7/73.9 -> 79.8/82.1 fps, VP9 76.1/77.9 -> 88.2/87.8
+fps; vdec clock 218 -> 546 MHz while decoding. In the browser
+(bench/suites/video/hwdec_ab.sh, 20 s, n=3 interleaved, phone shell,
+dropped frames): 2160p60 VP9 24 Mbit/s 308/382/270 -> 33/50/166 of
+~1270, 2160p60 H.264 30 Mbit/s 876/804/792 -> 511/492/430; 2160p30
+VP9 2/2/1 -> 1/1/1 and 1080p30 H.264 2/1/3 -> 2/0/1 of ~635, CPU of
+the whole tree within noise. tests/video/run_scenarios.sh 6/6 pass, the
+hint is sent again after every seek and loop. The remaining drops come
+from memory bandwidth: the texture upload copies every frame again.
+
+Upstream status: none; the PDM is Sorrel's own (sorrel-media-1).
+Rebase risk: none outside dom/media/platforms/mtkv4l2.
+---
+ dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp   | 30 ++++++++++
+ dom/media/platforms/mtkv4l2/MtkV4l2Core.h     | 13 +++++
+ .../platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp | 56 +++++++++++++++++++
+ .../platforms/mtkv4l2/MtkV4l2VideoDecoder.h   |  6 ++
+ 4 files changed, 105 insertions(+)
+
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
+index a157691f473bd2b0ef2234fd0abe0385234093b4..83aa85bc25dc5c649464e2c9cbfd0dae2a9dc219 100644
+--- a/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.cpp
+@@ -57,6 +57,10 @@ constexpr unsigned int kIonFlagCached = 1;
+ constexpr const char kDriverName[] = "mtk-vcodec-dec";
+ constexpr uint32_t kOutType = V4L2_BUF_TYPE_VIDEO_OUTPUT_MPLANE;
+ constexpr uint32_t kCapType = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
++// MediaTek private decoder controls (downstream mtk-vcodec-dec): "Vdec
++// Operating Rate" and "Vdec Realtime Priority".
++constexpr uint32_t kCidOperatingRate = 0x00992010;
++constexpr uint32_t kCidRealtimePriority = 0x00992030;
+ // Before the header is parsed the driver reports this placeholder size.
+ constexpr uint32_t kUnparsedSize = 64;
+ constexpr size_t kPageSize = 4096;
+@@ -370,6 +374,28 @@ void Decoder::SyncBuffer(const Buffer& aBuf, bool aStart, bool aWrite) {
+   Ioctl(aBuf.mDmaBufFd, DMA_BUF_IOCTL_SYNC, &sync);
+ }
+ 
++void Decoder::SetPerformanceHints(uint32_t aOperatingRate,
++                                  int32_t aRealtimePriority) {
++  // The VCU sizes the decoder clock from the operating rate and the picture
++  // size. Unset, 2160p60 decodes at ~74 fps (H.264) and ~77 fps (VP9) on
++  // MT6877, too little margin for 60 fps video in a browser that shares the
++  // memory bandwidth; with 90 it runs at ~81 and ~88 fps.
++  if (aOperatingRate) {
++    struct v4l2_control ctrl;
++    memset(&ctrl, 0, sizeof(ctrl));
++    ctrl.id = kCidOperatingRate;
++    ctrl.value = int32_t(std::min<uint32_t>(aOperatingRate, 4096));
++    Ioctl(mFd, VIDIOC_S_CTRL, &ctrl);
++  }
++  if (aRealtimePriority != Options::kPriorityUnset) {
++    struct v4l2_control ctrl;
++    memset(&ctrl, 0, sizeof(ctrl));
++    ctrl.id = kCidRealtimePriority;
++    ctrl.value = aRealtimePriority;
++    Ioctl(mFd, VIDIOC_S_CTRL, &ctrl);
++  }
++}
++
+ void Decoder::BeginCpuRead(uint32_t aIndex) {
+   if (aIndex < mCapture.size()) {
+     SyncBuffer(mCapture[aIndex], true, false);
+@@ -391,6 +417,10 @@ bool Decoder::InitOutput(uint32_t aWidth, uint32_t aHeight) {
+     Ioctl(mFd, VIDIOC_SUBSCRIBE_EVENT, &sub);  // best effort
+   }
+ 
++  // Hints known before the first picture (the PDM sends the operating rate
++  // later, from the sample durations).
++  SetPerformanceHints(mOptions.mOperatingRate, mOptions.mRealtimePriority);
++
+   uint32_t w = aWidth ? aWidth : 1920;
+   uint32_t h = aHeight ? aHeight : 1088;
+   // Bitstream buffer: generous for intra frames, at least 1 MiB.
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2Core.h b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
+index c921424b7a82a5089dd215f0a2a169fb6fd5cf4a..bfa8807567178a96a2e3b52bc03ea71346c2d075 100644
+--- a/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2Core.h
+@@ -69,6 +69,14 @@ struct Options {
+   // Extra CAPTURE buffers on top of V4L2_CID_MIN_BUFFERS_FOR_CAPTURE, covers
+   // frames held by the client while it de-tiles.
+   uint32_t mExtraCaptureBuffers = 2;
++  // Expected pictures per second (driver control "Vdec Operating Rate").
++  // The VCU sizes the decoder clock from it; 0 leaves the driver default.
++  uint32_t mOperatingRate = 0;
++  // Driver control "Vdec Realtime Priority" (-128..1, driver default -128).
++  // Its semantics are undocumented and 0 changed no measured throughput, so
++  // the PDM leaves it unset; kept for the on-device test tool.
++  static constexpr int32_t kPriorityUnset = -129;
++  int32_t mRealtimePriority = kPriorityUnset;
+   // Optional dma-buf allocator: returns a dma-buf fd of at least aLength
+   // bytes (page multiple) or -1. When empty, buffers come from /dev/ion in
+   // this process (AllocIonDmaBuf with the options above). Firefox's RDD
+@@ -154,6 +162,11 @@ class Decoder {
+     return static_cast<uint32_t>(mCapture.size());
+   }
+ 
++  // Sends the performance hints of Options (mOperatingRate,
++  // mRealtimePriority) to the driver; also while decoding, so that the rate
++  // can follow the stream. Best effort: unknown controls are ignored.
++  void SetPerformanceHints(uint32_t aOperatingRate, int32_t aRealtimePriority);
++
+   // CPU-cache maintenance around reading a picture (no-op for uncached ION).
+   void BeginCpuRead(uint32_t aIndex);
+   void EndCpuRead(uint32_t aIndex);
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
+index 6f1807cea41fe6abf0320cf3d3320bbef9ff91da..51700c557a19c70f34489237ab2241903fcf615e 100644
+--- a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.cpp
+@@ -8,6 +8,7 @@
+ #include "MtkV4l2DecoderModule.h"
+ 
+ #include <algorithm>
++#include <cmath>
+ 
+ #include "ImageContainer.h"
+ #include "MediaInfo.h"
+@@ -39,6 +40,14 @@ constexpr uint64_t kMaxPendingLag = 64;
+ // never marks one (or is not decodable from one) goes to software instead
+ // of playing nothing.
+ constexpr uint32_t kMaxSkippedBeforeKeyframe = 300;
++// Operating rate hint = frame rate times this margin: after a seek or a stall
++// MediaFormatReader decodes ahead of real time (from the previous key frame).
++constexpr double kOperatingRateMargin = 1.5;
++// Samples in a row with a lower frame rate before the hint is lowered, so
++// that variable frame rate content does not toggle the decoder clock.
++constexpr uint32_t kSlowerSamplesBeforeLowering = 60;
++// Highest frame rate the hint follows (the rate is then 360).
++constexpr double kMaxOperatingFps = 240.0;
+ 
+ uint32_t AlignUp(uint32_t aValue, uint32_t aAlign) {
+   return (aValue + aAlign - 1) & ~(aAlign - 1);
+@@ -204,6 +213,8 @@ RefPtr<MediaDataDecoder::DecodePromise> MtkV4l2VideoDecoder::ProcessDecode(
+     mSkippedBeforeKeyframe = 0;
+   }
+ 
++  UpdateOperatingRate(aSample->mDuration);
++
+   const uint64_t cookie = ++mNextCookie;
+   SampleInfo& info = mPending[cookie];
+   info.mOffset = aSample->mOffset;
+@@ -459,11 +470,56 @@ already_AddRefed<VideoData> MtkV4l2VideoDecoder::CreateCopy(
+   return r.unwrap();
+ }
+ 
++void MtkV4l2VideoDecoder::UpdateOperatingRate(const TimeUnit& aDuration) {
++  // The VCU sizes the decoder clock from the operating rate; left at the
++  // driver default, 2160p60 decodes barely faster than real time on MT6877
++  // and frames are dropped. Containers carry no reliable frame rate at
++  // decoder creation, so the rate follows the sample durations.
++  if (!aDuration.IsValid() || aDuration.IsInfinite() ||
++      !aDuration.IsPositive()) {
++    return;
++  }
++  const double fps = 1.0 / aDuration.ToSeconds();
++  // Content controls the durations: anything above real video frame rates
++  // would only keep the clock (and power) at the maximum.
++  if (!std::isfinite(fps) || fps < 1.0 || fps > kMaxOperatingFps) {
++    return;
++  }
++  // Steps of 5 so that jittery durations do not mean an ioctl per sample.
++  const uint32_t rate =
++      uint32_t(std::ceil(fps * kOperatingRateMargin / 5.0)) * 5;
++  if (rate >= mOperatingRate) {
++    mSlowerSamples = 0;
++    mSlowerMaxRate = 0;
++    if (rate == mOperatingRate) {
++      return;
++    }
++  } else {
++    // Lower to the highest rate of the slower window, not to its last
++    // sample, so that variable frame rate content settles.
++    mSlowerMaxRate = std::max(mSlowerMaxRate, rate);
++    if (++mSlowerSamples < kSlowerSamplesBeforeLowering) {
++      return;
++    }
++  }
++  mOperatingRate = std::max(rate, mSlowerMaxRate);
++  mSlowerSamples = 0;
++  mSlowerMaxRate = 0;
++  mCore->SetPerformanceHints(mOperatingRate, mtkv4l2::Options::kPriorityUnset);
++  MTK_LOG("MtkV4l2VideoDecoder(%p) operating rate %u (%.1f fps)", this,
++          mOperatingRate, fps);
++}
++
+ MediaResult MtkV4l2VideoDecoder::ResetStream() {
+   mPending.clear();
+   mWaitForKeyframe = true;
+   mSkippedBeforeKeyframe = 0;
+   mDraining = false;
++  // Send the hint again with the next sample: the driver may drop it when
++  // the stream restarts.
++  mOperatingRate = 0;
++  mSlowerSamples = 0;
++  mSlowerMaxRate = 0;
+   if (mCore && mCore->Flush() == mtkv4l2::Status::Error) {
+     return CoreError("Flush");
+   }
+diff --git a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
+index 6c09bb745a6ad80e2933d769a8c3e2c14b524247..6d4554d5e4d84f9b6a27a6bdea78c7e2effe9410 100644
+--- a/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
++++ b/dom/media/platforms/mtkv4l2/MtkV4l2VideoDecoder.h
+@@ -77,6 +77,7 @@ class MtkV4l2VideoDecoder final
+   already_AddRefed<VideoData> CreateCopy(const mtkv4l2::Frame& aFrame,
+                                          const SampleInfo& aInfo,
+                                          uint32_t aWidth, uint32_t aHeight);
++  void UpdateOperatingRate(const media::TimeUnit& aDuration);
+   MediaResult ResetStream();
+   MediaResult CoreError(const char* aWhat) const;
+ 
+@@ -95,6 +96,11 @@ class MtkV4l2VideoDecoder final
+   uint32_t mSkippedBeforeKeyframe = 0;
+   bool mDraining = false;
+   uint32_t mCorruptedFrames = 0;
++  // Operating rate last sent to the driver (0 = none yet), how many samples
++  // in a row asked for less and the highest of their rates.
++  uint32_t mOperatingRate = 0;
++  uint32_t mSlowerSamples = 0;
++  uint32_t mSlowerMaxRate = 0;
+   // Fallback buffers when the image container cannot hand out shared memory.
+   UniquePtr<uint8_t[]> mCopyBuffer;
+   size_t mCopyBufferSize = 0;

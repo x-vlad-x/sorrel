@@ -4,6 +4,24 @@ Versions are those of the Debian package: the Firefox version, then the package 
 
 ## Unreleased
 
+## 161.0-2 – smoother 4K video, search engines and tab count
+
+- 4K video at 60 frames per second drops far fewer frames: the hardware decoder now gets the video's
+  frame rate, so its clock is sized for the stream. In a 2160p60 VP9 clip 3–13 % of the frames were
+  dropped instead of 21–30 %, in 2160p60 H.264 at 30 Mbit/s 34–40 % instead of 62–69 %. The
+  remaining drops come from the memory bandwidth that the decoder shares with the copies of each
+  frame (see Known limitations in the README).
+- The tabs button shows the right number after the last tab is closed: it showed 2 with a single
+  new tab open.
+- The search engine button in the address field works on the phone: tapping it opens the list of
+  search engines and the chosen engine is used for the search. Before, the tap closed the keyboard
+  and the list at once, so only the default engine could be used.
+- Speedometer 3.1 measured again with the phone interface: under equal conditions it scores the same
+  as without it (8.01 vs 8.05). The lower score of an installed Sorrel (7.1) comes from Speedometer's
+  `width=850` viewport, which a phone browser honours, and from extensions installed by OS packages,
+  such as uBlock Origin. Benchmark profiles now leave such extensions off, so results do not depend on
+  what is installed on the phone.
+
 ## 161.0-1 – first public release
 
 The first public release, based on Firefox 161.0. Sorrel is an independent web browser for the
