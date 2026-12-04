@@ -398,3 +398,26 @@ C 0.92/1.08/0.88 (drops 0–2); 1080p60 H.264 A 1.22/1.52/1.58 (5/3/6), C 1.41/1
 B 1.24/1.36/1.36 (12/15/11), E 1.20/1.22/1.21 (11/9/10). CPU is within noise; synthetic 60 fps on an
 empty page loses ~1 % instead of ~0.5 % — that is the cost, while the real feed improves 4–10 times.
 Raw data (not in the repository): `vq2-*`, `vq3-1080p60`, plus the harness output.
+
+## media-3: decoder operating rate (2026-12-04, D31)
+
+Decoder alone (`tools/diag/mtkvdec-test`, 600 frames, two runs): 2160p60 H.264 30 Mbit/s 73.7/73.9 →
+79.8/82.1 fps, 2160p60 VP9 24 Mbit/s 76.1/77.9 → 88.2/87.8 fps with an operating rate of 90.
+
+Browser (`bench/suites/video/hwdec_ab.sh`, 20 s, n=3, variants interleaved): the installed 161.0-1
+package tree against the same tree with the new `libxul.so` (phone shell in both), dropped frames and
+cores of the whole tree:
+
+| clip | 161.0-1 | with media-3 |
+|---|---|---|
+| VP9 2160p60 24 Mbit/s (~1270 frames) | 308, 382, 270 (1.64/1.52/1.61) | 33, 50, 166 (1.89/1.41/1.44) |
+| H.264 2160p60 30 Mbit/s (~1270) | 876, 804, 792 (1.44/1.35/1.12) | 511, 492, 430 (1.83/1.60/1.51) |
+| VP9 2160p30 (~635) | 2, 2, 1 (1.54/1.62/1.41) | 1, 1, 1 (1.40/1.15/1.43) |
+| H.264 1080p30 (~635) | 2, 1, 3 (0.78/1.04/0.90) | 2, 0, 1 (0.78/1.06/0.99) |
+
+At 4K60 more CPU goes with more frames shown. `tests/video/run_scenarios.sh` 6/6, smoke 17/17.
+
+Why 4K60 still drops frames — memory bandwidth, the texture upload of every frame; the decoder under
+a fixed copying load (`mtkvdec_test --memload`): 0/750/1500/3000 MB/s → 81/72/62/54 fps. Details and
+the page experiments (video off screen: 58–69 dropped instead of 337–468):
+[research/video-4k60.md](research/video-4k60.md). Raw data (not in the repository): `video-4k60-20261204/`.

@@ -8,3 +8,4 @@
 40-furios-integration/0005-furios1-treat-gtk-toplevels-as-occluded-while-the-desktop-screen-shi.patch
 00-build/0006-build1-set-the-application-vendor-to-sorrel-r.patch
 00-build/0007-build2-do-not-print-the-vendor-twice-in-version-r.patch
+20-media/0008-media3-give-the-mediatek-decoder-the-stream-s-operating-rate-r.patch

@@ -446,3 +446,20 @@ alternatives that were considered and the current status. Measurement details ar
 - Alternatives: a name based on Firefox or "fox" (conflicts with the guidance); keeping `Mozilla` as
   the vendor (D14).
 - Status: accepted. Supersedes D14.
+
+## D31. Decoder operating rate from the stream
+
+- Date: 2026-12-04
+- Decision: the MtkV4l2 decoder sends the driver control "Vdec Operating Rate" (`0x00992010`),
+  derived from the sample durations: frame rate × 1.5, in steps of 5, raised at once, lowered after
+  60 slower samples, ignored above 240 fps, sent again after a flush (patch `20-media` media-3).
+  "Vdec Realtime Priority" stays unset.
+- Why: the vendor VCU sizes the decoder clock from this rate; at the driver default 2160p60 decodes at
+  74–77 fps, with the hint at 80–88 fps, and in the browser the decoder shares the memory bandwidth
+  with the de-tiling and the texture uploads, so 4K60 dropped many frames. Measurements:
+  docs/MEASUREMENTS.md, docs/research/video-4k60.md.
+- Alternatives: a fixed high rate (keeps the clock at its maximum for every video, power); the
+  realtime priority control (no measurable effect); a faster or parallel de-tiling (the hardware,
+  not the decode loop, sets the pace). The remaining drops at 4K60 need fewer copies per frame:
+  ADR-0002 Option B (de-tiling into gralloc buffers sampled by the GPU).
+- Status: accepted.

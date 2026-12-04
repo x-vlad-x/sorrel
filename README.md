@@ -179,9 +179,13 @@ If you use PWAsForFirefox, its web apps can run on Sorrel instead of a downloade
 
 ## Known limitations
 
-- One CPU copy per video frame remains: the decoder's tiled output is converted while it is written
-  into the image sent to the compositor. A zero-copy path needs GPU buffer sharing that the phone's
-  graphics stack does not offer to the browser yet.
+- 4K video at 60 frames per second still drops frames: 3–13 % for VP9 at 24 Mbit/s, about 35 % for
+  H.264 at 30 Mbit/s (2160p30 and lower resolutions play without loss). Every frame is copied twice
+  on the way to the screen: the decoder's tiled output is converted while it is written into the
+  image sent to the compositor, and the GPU driver copies that image again when it uploads it as a
+  texture. The hardware decoder shares the memory bandwidth with these copies. Fewer copies need
+  decoding into buffers that the GPU samples directly (gralloc), which the browser does not use yet;
+  see [docs/research/video-4k60.md](docs/research/video-4k60.md).
 - WebGL and WebRender run on the vendor Mali driver through libhybris. WebGPU is not available:
   the driver offers only Vulkan 1.1 and no DRM render node.
 - The hardware decoder needs the vendor property `vendor.mtk.vdec.frame.layout.mode=0`, which
