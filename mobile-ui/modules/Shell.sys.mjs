@@ -277,7 +277,7 @@ export class Shell {
   }
 
   onTabEvent(event) {
-    this.updateTabCount(event.type === "TabClose" ? event.target : null);
+    this.updateTabCount();
     this.tray?.onTabEvent(event);
     if (event.type === "TabSelect") {
       this.setProgress(0, false);
@@ -288,9 +288,13 @@ export class Shell {
     return this.gBrowser.tabs.filter(tab => !tab.hidden && !tab.closing);
   }
 
-  /** @param closing  the tab of a TabClose event (still in gBrowser.tabs while the event runs) */
-  updateTabCount(closing = null) {
-    const count = this.gBrowser.tabs.filter(tab => !tab.hidden && tab !== closing).length;
+  /**
+   * Counts the tabs the tray shows. A closing tab stays in gBrowser.tabs until its close animation
+   * ends, and Firefox opens the replacement of the last tab and selects it before that: counting
+   * only the tab of the TabClose event left "2" on the button with one tab open.
+   */
+  updateTabCount() {
+    const count = this.visibleTabs().length;
     this.tabsCount.textContent = count > 99 ? "∞" : String(count);
   }
 

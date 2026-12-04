@@ -9,6 +9,8 @@ Versions are those of the Debian package: the Firefox version, then the package 
   dropped instead of 21–30 %, in 2160p60 H.264 at 30 Mbit/s 34–40 % instead of 62–69 %. The
   remaining drops come from the memory bandwidth that the decoder shares with the copies of each
   frame (see Known limitations in the README).
+- The tabs button shows the right number after the last tab is closed: it showed 2 with a single
+  new tab open.
 - The search engine button in the address field works on the phone: tapping it opens the list of
   search engines and the chosen engine is used for the search. Before, the tap closed the keyboard
   and the list at once, so only the default engine could be used.
