@@ -17,12 +17,14 @@
 #                                  (ROT=90 when the output is rotated to landscape)
 #   ui.sh stop
 # Env: UI_APP (app dir on the phone, default ~/sorrel-test/ui-dev), OUT (default
-#      $SORREL_WORK/ui-shots), UI_BIN (binary, default $UI_APP/sorrel).
+#      $SORREL_WORK/ui-shots), UI_BIN (binary, default $UI_APP/sorrel), SYSTEM_EXTENSIONS (default 1:
+#      OS-installed extensions on, as in an installed Sorrel; see tools/diag/lib_launch.sh).
 set -u
 . "$(dirname "$0")/../../build/scripts/work-dir.sh"   # SORREL_WORK
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 ROOT=$(cd "$HERE/../.." && pwd)
 . "$ROOT/tools/diag/lib_launch.sh"
+SYSTEM_EXTENSIONS="${SYSTEM_EXTENSIONS:-1}"
 UI_APP="${UI_APP:-sorrel-test/ui-dev}"              # relative to the phone user's home
 UI_BIN="${UI_BIN:-\$HOME/$UI_APP/sorrel}"
 OUT="${OUT:-$SORREL_WORK/ui-shots}"

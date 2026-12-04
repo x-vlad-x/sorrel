@@ -4,6 +4,12 @@ Versions are those of the Debian package: the Firefox version, then the package 
 
 ## Unreleased
 
+- Speedometer 3.1 measured again with the phone interface: under equal conditions it scores the same
+  as without it (8.01 vs 8.05). The lower score of an installed Sorrel (7.1) comes from Speedometer's
+  `width=850` viewport, which a phone browser honours, and from extensions installed by OS packages,
+  such as uBlock Origin. Benchmark profiles now leave such extensions off, so results do not depend on
+  what is installed on the phone.
+
 ## 161.0-1 – first public release
 
 The first public release, based on Firefox 161.0. Sorrel is an independent web browser for the

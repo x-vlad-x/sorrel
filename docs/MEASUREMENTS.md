@@ -321,9 +321,47 @@ started below 40 °C, phone under unrelated background load (loadavg about 5).
 | same build unpacked, without the package's shell files | 8.09 / 8.09 |
 | previous 161.0-1 build, unpacked | 8.09 / 7.98 |
 
-The shell costs about 11 % on Speedometer 3.1, while scrolling and an idle page show no difference
-(previous section), so the cost is in work the shell does per page load or per DOM change. Not yet
-profiled. The release build itself matches the previous one.
+On these runs the shell looked about 11 % slower, while scrolling and an idle page show no
+difference (previous section). The release build itself matches the previous one. The breakdown below
+shows that the shell's own code is not the cause.
+
+### Where the difference comes from (2026-12-04, package 161.0-1, n=3, interleaved)
+
+A pref bisection (n=1) pointed at two conditions that the shell sets up and mcf does not; neither is
+code that runs per page load:
+
+* **Extensions of the OS packages.** The shell turns on system-scope extensions, as the system
+  firefox does (D28). The test phone has `webext-ublock-origin-firefox` installed, so uBlock Origin
+  1.67.0 was active in every fresh shell profile and inactive under mcf (checked with
+  `AddonManager` over Marionette). mcf with `extensions.autoDisableScopes=3` also scored 7.60 instead
+  of 7.99 (n=1).
+* **Speedometer's own `<meta name="viewport" content="width=850">`.** The shell turns on
+  `dom.meta-viewport.enabled`, as a phone browser has to, so the 850 px wide harness is laid out at
+  that width and zoomed out to fit the 413 px wide screen; under mcf the tag is ignored and the page
+  is laid out at 413 px. mcf without meta-viewport but with `layout.css.devPixelsPerPx=0.847`, which
+  gives the same 850 px wide layout, scored 7.57 against 7.99 (n=1): the cost comes from the wider
+  layout the page asks for, not from the viewport handling.
+
+`tools/diag/lib_launch.sh` now keeps OS-installed extensions off in its throw-away test profiles
+(`SYSTEM_EXTENSIONS=1` keeps them), so results no longer depend on what is installed on the phone.
+With that default, `speedometer.sh 3 -- shell=/usr/lib/sorrel/sorrel
+'mcf=/usr/lib/sorrel/sorrel?mobile-ui.legacy-mcf=true'` plus matched variants, each run started
+below 40 °C:
+
+| Variant | Speedometer 3.1 |
+|---|---|
+| shell, `dom.meta-viewport.enabled=false` | 8.01 (7.94 / 8.07 / 8.03) |
+| mcf | 8.05 (8.05 / 8.10 / 8.00) |
+| shell | 7.56 (7.53 / 7.59 / 7.57) |
+| mcf, `dom.meta-viewport.enabled=true` | 7.55 (7.57 / 7.51 / 7.57) |
+| shell with the OS-installed uBlock Origin (`extensions.autoDisableScopes=3`), as installed | 7.10 (7.17 / 7.18 / 6.96) |
+
+Under equal conditions the shell and mcf score the same (8.01 vs 8.05, 7.56 vs 7.55; the spread
+between runs is about ±0.05). The shell's actors, observers and style sheets have no measurable cost
+on Speedometer 3.1. Honouring the page's viewport costs about 6 %, and uBlock Origin about 6 % more;
+both apply to any browser with that setup, mcf included. Nothing in `mobile-ui/` was changed.
+Raw data (not in the repository): `speedometer-shellbisect1-*`, `speedometer-shellbisect2-*`,
+`speedometer-shell-decomp-1236/`.
 
 ## Multilingual build (D27) (2026-11-30, unpacked 0sorrel7, en-US omni.ja vs 40 locales, n=3, interleaved)
 

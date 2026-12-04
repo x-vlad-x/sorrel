@@ -118,9 +118,12 @@ decoding.
 
 Together the two steps raise Speedometer 3.1 from 5.49 to 8.17. Speedometer is part of the PGO
 training set, as in Mozilla's own builds; JetStream is not. These runs measure the browser without
-the phone interface. With the phone interface on, as installed, Speedometer 3.1 scores 7.2 instead of
-8.1 on the same build (n=2). All numbers come from one FLX1s+ (MT6877); other devices were not
-measured.
+the phone interface. The phone interface itself does not change the score (8.01 against 8.05 under
+equal conditions, n=3). As installed it scores lower for two reasons that are not the interface's
+own code: it honours the `width=850` viewport of Speedometer's page as a phone browser must (7.56), and
+it turns on extensions installed by OS packages, such as uBlock Origin on the test phone (7.10); see
+[docs/MEASUREMENTS.md](docs/MEASUREMENTS.md). All numbers come from one FLX1s+ (MT6877); other
+devices were not measured.
 
 ## Installing
 
