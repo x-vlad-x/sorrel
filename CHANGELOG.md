@@ -4,6 +4,8 @@ Versions are those of the Debian package: the Firefox version, then the package 
 
 ## Unreleased
 
+## 161.0-2 – smoother 4K video, search engines and tab count
+
 - 4K video at 60 frames per second drops far fewer frames: the hardware decoder now gets the video's
   frame rate, so its clock is sized for the stream. In a 2160p60 VP9 clip 3–13 % of the frames were
   dropped instead of 21–30 %, in 2160p60 H.264 at 30 Mbit/s 34–40 % instead of 62–69 %. The
